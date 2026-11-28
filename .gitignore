@@ -1,0 +1,11 @@
+node_modules
+dist
+standalone
+.DS_Store
+*.log
+.vite
+.eslintcache
+coverage
+.env
+.env.*
+!.env.example

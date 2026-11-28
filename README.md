@@ -1,0 +1,94 @@
+# Raumplaner
+
+Open-source **2D / 3D room planner** for the web. Draw rooms, place doors and windows, and move furniture. It is built for phones (Android first) and also works on a desktop. German and English. No account required.
+
+[Deutsch](README.de.md) · [Feature comparison](docs/COMPARISON.md)
+
+## Features
+
+- Create rooms as a rectangle or as a custom wall polygon; edit wall lengths in centimetres
+- Place doors and windows on walls (width, height, sill)
+- Several rooms on one apartment floor plan
+- Toggle between a 2D plan and a 3D view
+- Furniture catalog with categories and parametric models
+- Drag, rotate and resize with grid snap, flush-to-wall snap and collision hints
+- Live dimensions and distances to walls; measure tool and scale
+- Undo / redo
+- Save and load JSON, autosave in the browser
+- Export a PNG of the plan; share via URL (or JSON if the link gets too long)
+- Installable PWA (manifest + service worker), works offline
+- German and English
+- Help and first-run onboarding
+- Sample plan: anonymized **Beispielraum** (a room plus a hallway)
+
+## Screenshots
+
+![2D plan, desktop](docs/screenshots/desktop-2d.png)
+![3D view, desktop](docs/screenshots/desktop-3d.png)
+![2D plan on a phone](docs/screenshots/mobile-portrait-2d.png)
+![Edit mode on a phone](docs/screenshots/mobile-portrait-edit.png)
+
+More images: [docs/screenshots](docs/screenshots).
+
+## Try it
+
+Until a public host is published, you can run it yourself:
+
+```bash
+npm install
+npm run dev
+```
+
+Then open [http://localhost:5173/?demo=beispielraum](http://localhost:5173/?demo=beispielraum).
+
+Production build of the web app:
+
+```bash
+npm run build
+npm run preview
+```
+
+The preview server defaults to [http://localhost:4173/](http://localhost:4173/).
+
+### Single-file build (easy to copy to a phone)
+
+```bash
+npm run build:standalone
+```
+
+This writes a self-contained HTML file to `standalone/index.html`. Open it in a browser, or copy it to your phone and open it in Chrome. (Some browsers restrict `file://` storage; a local `npm run preview` or any static host is more reliable for autosave and the PWA.)
+
+### Self-hosting
+
+The contents of `dist/` are static files (`base: './'`). Upload them to any static host (nginx, GitHub Pages, Netlify, Cloudflare Pages, Caddy, etc.). HTTPS is required for a fully installable PWA.
+
+## Usage
+
+1. **View** pans the 2D plan (one finger) or orbits the 3D camera. Pinch or use the mouse wheel to zoom.
+2. **Edit** locks the camera so you can drag furniture. Use the circle handle to rotate and the corners to resize.
+3. **Rectangle room**: tap two corners. **Draw room**: tap points, then close the polygon.
+4. Choose **Door** or **Window**, then tap a wall. Select a wall to change its length in cm.
+5. Open a catalog category and tap an item to drop it into the selected (or first) room.
+6. **Measure** two points, then optionally set the real-world length to scale the whole plan.
+7. Menu: new plan, load the sample, save / load JSON, export PNG, share a link, language, grid / dimensions / snap.
+
+Keyboard (desktop): Ctrl+Z / Ctrl+Y or Shift+Ctrl+Z, Delete, R (rotate 90°), Ctrl+D (duplicate), arrow keys to nudge, Esc to cancel.
+
+## Development
+
+```bash
+npm test          # unit tests (Vitest)
+npm run lint      # ESLint
+npm run format    # Prettier
+npm run build     # typecheck + Vite production build
+```
+
+Stack: Vite, TypeScript, three.js, vanilla DOM. Plan units are centimetres. The 3D view converts them to metres.
+
+## Licence
+
+[MIT](LICENSE). Copyright (c) 2026 **Cahja90**.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
