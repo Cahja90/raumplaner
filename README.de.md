@@ -56,7 +56,7 @@ Die Vorschau läuft standardmäßig unter [http://localhost:4173/](http://localh
 npm run build:standalone
 ```
 
-Die Datei liegt unter `standalone/index.html`. Im Browser öffnen oder aufs Handy kopieren und in Chrome öffnen. Manche Browser schränken `file://` ein; zuverlässiger sind `npm run preview` oder ein kleiner Webserver (für Autosave und PWA).
+Die Datei liegt unter `standalone/index.html` (eine einzige Datei, kein `type=module`). Aufs Handy kopieren und **in Chrome öffnen** — nicht in der In-App-Vorschau von Chat oder Dateien (dort erscheint oft nur ein schwarzer Bildschirm). `file://` funktioniert. Wenn der Speicher blockiert ist (manche `content://`-Ansichten), läuft der Planer trotzdem; zum Behalten die JSON-Datei speichern. Autosave und PWA brauchen http(s).
 
 ### Selbst hosten
 

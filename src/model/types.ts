@@ -71,5 +71,10 @@ export function emptyPlan(name = 'Untitled'): Plan {
 }
 
 export function clonePlan(plan: Plan): Plan {
-  return structuredClone(plan);
+  try {
+    if (typeof structuredClone === 'function') return structuredClone(plan);
+  } catch {
+    /* ignore and fall back */
+  }
+  return JSON.parse(JSON.stringify(plan)) as Plan;
 }

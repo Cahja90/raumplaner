@@ -1,5 +1,6 @@
 import { History } from './history';
 import { clonePlan, emptyPlan, type Furniture, type Plan, type Room } from './types';
+import { storageGet, storageSet } from '../storage';
 import { planFromJson, planToJson } from './serialize';
 
 const SAVE_KEY = 'raumplaner.plan.v1';
@@ -61,20 +62,16 @@ export class Store {
   }
 
   autosave(): void {
-    try {
-      localStorage.setItem(SAVE_KEY, planToJson(this.plan));
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
-    } catch {
-      /* quota / private mode */
-    }
+    storageSet(SAVE_KEY, planToJson(this.plan));
+    storageSet(SETTINGS_KEY, JSON.stringify(this.settings));
   }
 
   loadAutosave(): boolean {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = storageGet(SAVE_KEY);
       if (!raw) return false;
       this.plan = planFromJson(raw);
-      const s = localStorage.getItem(SETTINGS_KEY);
+      const s = storageGet(SETTINGS_KEY);
       if (s) this.settings = { ...defaultSettings(), ...JSON.parse(s) };
       this.history.clear();
       this.emit();

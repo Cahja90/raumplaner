@@ -128,6 +128,10 @@ const de = {
   'catalog.side-table': 'Beistelltisch',
   demoRoomName: 'Beispielraum',
   demoHallName: 'Flur',
+  webglNotice: '3D ist auf diesem Gerät nicht verfügbar. Der 2D-Plan funktioniert weiter.',
+  loading: 'Raumplaner wird geladen…',
+  bootFailed:
+    'Die App konnte nicht starten. Öffnen Sie die Datei direkt in Chrome (nicht in einer In-App-Vorschau).',
 };
 
 const en: Record<keyof typeof de, string> = {
@@ -257,6 +261,10 @@ const en: Record<keyof typeof de, string> = {
   'catalog.side-table': 'Side table',
   demoRoomName: 'Sample room',
   demoHallName: 'Hallway',
+  webglNotice: '3D is not available on this device. The 2D plan still works.',
+  loading: 'Loading Room Planner…',
+  bootFailed:
+    'The app failed to start. Open this file directly in Chrome (not in an in-app preview).',
 };
 
 const dicts: Record<Lang, Record<string, string>> = { de, en };

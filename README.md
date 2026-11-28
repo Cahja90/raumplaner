@@ -56,7 +56,7 @@ The preview server defaults to [http://localhost:4173/](http://localhost:4173/).
 npm run build:standalone
 ```
 
-This writes a self-contained HTML file to `standalone/index.html`. Open it in a browser, or copy it to your phone and open it in Chrome. (Some browsers restrict `file://` storage; a local `npm run preview` or any static host is more reliable for autosave and the PWA.)
+This writes one self-contained HTML file to `standalone/index.html` (classic IIFE, no `type=module`, no extra files). Copy it to your phone and **open it in Chrome** (not in a chat or Files in-app preview — those often show a black screen). `file://` works. If storage is blocked (some `content://` viewers), the planner still runs; use Save to keep a JSON copy. Autosave and the PWA need http(s).
 
 ### Self-hosting
 

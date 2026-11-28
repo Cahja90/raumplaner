@@ -6,6 +6,8 @@ import { planFromJson, planToHash, planToJson } from '../model/serialize';
 import { store, type Tool } from '../model/store';
 import { emptyPlan, newId, type Furniture } from '../model/types';
 import { Scene3D } from '../render/scene3d';
+import { isWebGLAvailable } from '../render/webgl';
+import { storageSet } from '../storage';
 import { scalePlan, View2D } from '../render/view2d';
 import { helpItems } from './help';
 
@@ -14,7 +16,8 @@ const ONBOARD_KEY = 'raumplaner.onboarded';
 export class App {
   private root: HTMLElement;
   private view2d!: View2D;
-  private view3d!: Scene3D;
+  private view3d: Scene3D | null = null;
+  private webgl = false;
   private mode: 'look' | 'edit' = 'look';
   private category: Category = 'storage';
   private sheetOpen = true;
@@ -28,8 +31,8 @@ export class App {
 
   relayout(): void {
     this.view2d.fit();
-    this.view3d.rebuild();
-    this.view3d.frame(this.view3d.topView);
+    this.view3d?.rebuild();
+    this.view3d?.frame(this.view3d.topView);
   }
 
   start(): void {
@@ -37,20 +40,35 @@ export class App {
     const c2 = this.el<HTMLCanvasElement>('#view2d');
     const c3 = this.el<HTMLCanvasElement>('#view3d');
     this.view2d = new View2D(c2);
-    this.view3d = new Scene3D(c3);
     this.view2d.onHint = (s) => this.setHint(s);
     this.view2d.onMeasureDone = (cm) => this.onMeasure(cm);
+    this.webgl = false;
+    if (isWebGLAvailable()) {
+      try {
+        this.view3d = new Scene3D(c3);
+        this.webgl = true;
+        this.view3d.startLoop();
+      } catch (err) {
+        this.view3d = null;
+        this.webgl = false;
+        console.warn('WebGL init failed', err);
+      }
+    }
+    if (!this.webgl) {
+      store.setSettings({ view: '2d' });
+      c3.classList.add('hidden');
+    }
     this.bind();
     store.on(() => this.sync());
-    this.view3d.startLoop();
     window.addEventListener('resize', () => this.resize());
     window.visualViewport?.addEventListener('resize', () => this.resize());
     this.resize();
     this.view2d.fit();
-    this.view3d.rebuild();
-    this.view3d.frame(true);
+    this.view3d?.rebuild();
+    this.view3d?.frame(true);
     this.sync();
     this.applyMode('look', true);
+    if (!this.webgl) this.toast(this.msg('webglNotice'));
   }
 
   private el<T extends HTMLElement>(sel: string): T {
@@ -126,10 +144,16 @@ export class App {
     );
     if (!t) return;
     if (t.dataset.view) {
-      store.setSettings({ view: t.dataset.view as '2d' | '3d' });
+      const next = t.dataset.view as '2d' | '3d';
+      if (next === '3d' && !this.webgl) {
+        this.toast(this.msg('webglNotice'));
+        store.setSettings({ view: '2d' });
+        return;
+      }
+      store.setSettings({ view: next });
       requestAnimationFrame(() => {
         this.resize();
-        if (store.settings.view === '3d') this.view3d.frame();
+        if (store.settings.view === '3d' && this.webgl) this.view3d?.frame();
         else this.view2d.fit();
       });
       return;
@@ -173,22 +197,24 @@ export class App {
         break;
       case 'fit':
         this.view2d.fit();
-        this.view3d.frame();
+        this.view3d?.frame();
         break;
       case 'sheet':
         this.sheetOpen = !this.sheetOpen;
         this.sync();
         break;
       case 'top':
-        this.view3d.setTopView(true);
+        this.view3d?.setTopView(true);
         break;
       case 'angled':
-        this.view3d.setTopView(false);
+        this.view3d?.setTopView(false);
         break;
       case 'ceiling':
-        this.view3d.ceiling = !this.view3d.ceiling;
-        this.view3d.rebuild();
-        this.sync();
+        if (this.view3d) {
+          this.view3d.ceiling = !this.view3d.ceiling;
+          this.view3d.rebuild();
+          this.sync();
+        }
         break;
       case 'close-poly':
         this.view2d.tryClosePolygon();
@@ -240,7 +266,7 @@ export class App {
         this.applyScale();
         break;
       case 'start-empty':
-        localStorage.setItem(ONBOARD_KEY, '1');
+        storageSet(ONBOARD_KEY, '1');
         store.setPlan(emptyPlan('Untitled'));
         this.el('[data-ref="modal"]').classList.add('hidden');
         store.setTool('rect');
@@ -248,7 +274,7 @@ export class App {
         this.setHint(this.msg('addRoomHint'));
         break;
       case 'start-demo':
-        localStorage.setItem(ONBOARD_KEY, '1');
+        storageSet(ONBOARD_KEY, '1');
         store.setPlan(beispielraum());
         this.el('[data-ref="modal"]').classList.add('hidden');
         this.afterPlanLoad();
@@ -389,8 +415,10 @@ export class App {
   private applyMode(mode: 'look' | 'edit', silent = false): void {
     this.mode = mode;
     this.view2d.mode = mode;
-    this.view3d.mode = mode;
-    this.view3d.syncControls();
+    if (this.view3d) {
+      this.view3d.mode = mode;
+      this.view3d.syncControls();
+    }
     if (mode === 'look') store.setTool('select');
     this.sync();
     if (!silent) this.toast(this.msg(mode === 'look' ? 'toastLook' : 'toastEdit'));
@@ -406,13 +434,13 @@ export class App {
 
   private afterPlanLoad(): void {
     this.view2d.fit();
-    this.view3d.rebuild();
-    this.view3d.frame(this.view3d.topView);
+    this.view3d?.rebuild();
+    this.view3d?.frame(this.view3d.topView);
   }
 
   private resize(): void {
     this.view2d.resize();
-    this.view3d.resize();
+    this.view3d?.resize();
   }
 
   private withSelected(fn: (f: Furniture) => void): void {
@@ -657,7 +685,7 @@ export class App {
 
   private sync(): void {
     this.view2d.draw();
-    this.view3d.syncFromStore();
+    this.view3d?.syncFromStore();
     this.el('[data-ref="collision"]').classList.toggle('hidden', !this.view2d.colliding);
     this.el('[data-ref="collision"]').textContent = this.msg('collision');
     const lang = store.settings.lang;
@@ -673,7 +701,7 @@ export class App {
       store.history.canRedo,
       this.category,
       this.sheetOpen,
-      this.view3d.ceiling,
+      this.view3d?.ceiling,
       store.plan.name,
       store.plan.rooms.length,
       store.plan.furniture.length,
@@ -718,15 +746,20 @@ export class App {
       !store.history.canRedo;
     (this.root.querySelector('[data-act="undo"]') as HTMLElement).title = this.msg('undo');
     (this.root.querySelector('[data-act="redo"]') as HTMLElement).title = this.msg('redo');
-    this.el('#view2d').classList.toggle('hidden', store.settings.view !== '2d');
-    this.el('#view3d').classList.toggle('hidden', store.settings.view !== '3d');
-    this.el('[data-ref="td3"]').classList.toggle('hidden', store.settings.view !== '3d');
+    const show3d = this.webgl && store.settings.view === '3d';
+    this.el('#view2d').classList.toggle('hidden', show3d);
+    this.el('#view3d').classList.toggle('hidden', !show3d);
+    this.el('[data-ref="td3"]').classList.toggle('hidden', !show3d);
     const t3 = this.el('[data-ref="td3"]');
     t3.querySelector('[data-act="top"]')!.textContent = this.msg('fromAbove');
     t3.querySelector('[data-act="angled"]')!.textContent = this.msg('angled');
-    t3.querySelector('[data-act="ceiling"]')!.textContent = this.view3d.ceiling
+    t3.querySelector('[data-act="ceiling"]')!.textContent = this.view3d?.ceiling
       ? this.msg('ceilingOff')
       : this.msg('ceilingOn');
+    v3.disabled = false;
+    if (!this.webgl) v3.setAttribute('data-unavailable', '1');
+    else v3.removeAttribute('data-unavailable');
+    v3.title = this.webgl ? this.msg('view3d') : this.msg('webglNotice');
     const tools = this.el('[data-ref="tools"]');
     tools.style.display = this.mode === 'edit' ? 'flex' : 'none';
     const toolBtn = (id: import('../model/store').Tool, label: string) =>

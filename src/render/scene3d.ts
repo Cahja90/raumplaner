@@ -29,9 +29,12 @@ export class Scene3D {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: false,
       alpha: false,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
+      precision: 'mediump',
+      failIfMajorPerformanceCaveat: false,
+      preserveDrawingBuffer: true,
     });
     this.renderer.setClearColor(0x1c1e22, 1);
     this.renderer.shadowMap.enabled = false;

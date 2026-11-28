@@ -18,8 +18,64 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
     <title>Raumplaner</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #121417;
+        color: #f3f4f6;
+        font-family: system-ui, sans-serif;
+      }
+      #rp-boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        padding: 24px;
+        z-index: 20;
+      }
+    </style>
   </head>
   <body>
+    <script>
+      (function () {
+        function show(msg, extra) {
+          var el = document.getElementById('rp-error');
+          if (!el) {
+            el = document.createElement('div');
+            el.id = 'rp-error';
+            el.setAttribute('role', 'alert');
+            document.body.appendChild(el);
+          }
+          el.style.cssText =
+            'position:fixed;inset:0;z-index:2147483647;background:#1a1010;color:#ffe8e8;padding:24px;font:16px/1.45 system-ui,sans-serif;overflow:auto;white-space:pre-wrap;box-sizing:border-box';
+          el.textContent =
+            'Raumplaner / error\n\n' +
+            msg +
+            (extra ? '\n\n' + extra : '') +
+            '\n\nOpen this file in Chrome if you used an in-app preview.\nÖffnen Sie die Datei in Chrome, falls eine In-App-Vorschau genutzt wurde.';
+          var boot = document.getElementById('rp-boot');
+          if (boot) boot.remove();
+        }
+        window.addEventListener('error', function (e) {
+          show(e.message || String(e.error || 'Script error'), (e.filename || '') + ':' + e.lineno);
+        });
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e.reason;
+          show(r && r.message ? r.message : String(r), r && r.stack ? r.stack : '');
+        });
+        setTimeout(function () {
+          if (!document.querySelector('#app .app') && !document.getElementById('rp-error')) {
+            show(
+              'Die App konnte nicht starten. Öffnen Sie die Datei direkt in Chrome (nicht in einer In-App-Vorschau).',
+            );
+          }
+        }, 8000);
+      })();
+    </script>
+    <div id="rp-boot">Raumplaner wird geladen… / Loading…</div>
+    <noscript>Bitte JavaScript einschalten. / Please enable JavaScript.</noscript>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

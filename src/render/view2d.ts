@@ -836,7 +836,12 @@ export class View2D {
     const w = ctx.measureText(text).width + 8;
     ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.roundRect(p.x - w / 2, p.y - size * 0.7, w, size * 1.4, 4);
+    const rx = p.x - w / 2,
+      ry = p.y - size * 0.7,
+      rw = w,
+      rh = size * 1.4;
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(rx, ry, rw, rh, 4);
+    else ctx.rect(rx, ry, rw, rh);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.fillText(text, p.x, p.y);
