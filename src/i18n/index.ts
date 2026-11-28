@@ -128,6 +128,13 @@ const de = {
   'catalog.side-table': 'Beistelltisch',
   demoRoomName: 'Beispielraum',
   demoHallName: 'Flur',
+  addRoom: 'Raum hinzufügen',
+  furnitureTab: 'Möbel',
+  roomsTab: 'Räume',
+  wall: 'Wand',
+  noRooms: 'Noch keine Räume. Füge einen hinzu oder zeichne einen Grundriss.',
+  dimensions: 'Maße',
+
   webglNotice: '3D ist auf diesem Gerät nicht verfügbar. Der 2D-Plan funktioniert weiter.',
   loading: 'Raumplaner wird geladen…',
   bootFailed:
@@ -261,6 +268,13 @@ const en: Record<keyof typeof de, string> = {
   'catalog.side-table': 'Side table',
   demoRoomName: 'Sample room',
   demoHallName: 'Hallway',
+  addRoom: 'Add room',
+  furnitureTab: 'Furniture',
+  roomsTab: 'Rooms',
+  wall: 'Wall',
+  noRooms: 'No rooms yet. Add one or draw a floor plan.',
+  dimensions: 'Dimensions',
+
   webglNotice: '3D is not available on this device. The 2D plan still works.',
   loading: 'Loading Room Planner…',
   bootFailed:

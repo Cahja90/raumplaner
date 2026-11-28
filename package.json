@@ -11,7 +11,8 @@
     "test": "vitest run",
     "lint": "eslint src tests",
     "format": "prettier --write src tests index.html",
-    "test:e2e": "node scripts/e2e-screenshots.mjs"
+    "test:e2e": "node scripts/e2e-screenshots.mjs",
+    "test:e2e:layout": "node scripts/e2e-layout.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

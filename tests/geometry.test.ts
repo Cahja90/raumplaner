@@ -8,6 +8,9 @@ import {
   setEdgeLength,
   snap,
   snapPoint,
+  isAxisAlignedRect,
+  roomRectSize,
+  setRoomRectSize,
 } from '../src/model/geometry';
 import type { Furniture } from '../src/model/types';
 
@@ -66,5 +69,27 @@ describe('geometry', () => {
     const c = { ...a, id: 'c', x: 200 };
     expect(furnitureCollides(a, b)).toBe(true);
     expect(furnitureCollides(a, c)).toBe(false);
+  });
+});
+
+describe('room rectangle size', () => {
+  const rect = [
+    { x: 0, y: 0 },
+    { x: 480, y: 0 },
+    { x: 480, y: 390 },
+    { x: 0, y: 390 },
+  ];
+
+  it('detects an axis-aligned rectangle and reads its size', () => {
+    expect(isAxisAlignedRect(rect)).toBe(true);
+    expect(roomRectSize(rect)).toEqual({ w: 480, d: 390 });
+    expect(isAxisAlignedRect([...rect, { x: 10, y: 10 }])).toBe(false);
+  });
+
+  it('resizes a rectangle from the min corner', () => {
+    const n = setRoomRectSize(rect, 500, 300);
+    expect(n[0]).toEqual({ x: 0, y: 0 });
+    expect(roomRectSize(n)).toEqual({ w: 500, d: 300 });
+    expect(isAxisAlignedRect(n)).toBe(true);
   });
 });

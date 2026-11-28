@@ -1,10 +1,19 @@
 import { CATALOG, CATEGORIES, catalogById, type Category } from '../catalog/items';
 import { beispielraum } from '../demo/beispielraum';
 import { catLabel, itemLabel, t } from '../i18n';
-import { edgeLength, setEdgeLength } from '../model/geometry';
+import {
+  clampOpeningsToWalls,
+  edgeLength,
+  isAxisAlignedRect,
+  planBounds,
+  rectVertices,
+  roomRectSize,
+  setEdgeLength,
+  setRoomRectSize,
+} from '../model/geometry';
 import { planFromJson, planToHash, planToJson } from '../model/serialize';
 import { store, type Tool } from '../model/store';
-import { emptyPlan, newId, type Furniture } from '../model/types';
+import { DEFAULT_HEIGHT, DEFAULT_WALL, emptyPlan, newId, type Furniture } from '../model/types';
 import { Scene3D } from '../render/scene3d';
 import { isWebGLAvailable } from '../render/webgl';
 import { storageSet } from '../storage';
@@ -20,7 +29,10 @@ export class App {
   private webgl = false;
   private mode: 'look' | 'edit' = 'look';
   private category: Category = 'storage';
-  private sheetOpen = true;
+  private sheetState: 'collapsed' | 'half' | 'full' = 'half';
+  private sheetTab: 'furniture' | 'rooms' = 'furniture';
+  private lastFurnSel: string | null = null;
+  private lastRoomSel: string | null = null;
   private toastTimer = 0;
   private chromeKey = '';
   private deferredPrompt: { prompt: () => Promise<void> } | null = null;
@@ -80,7 +92,7 @@ export class App {
   private shell(): string {
     return `
       <div class="app">
-        <header class="topbar">
+        <header class="topbar" data-ui="topbar">
           <button class="icon-btn" data-act="menu" title="">☰</button>
           <h1 data-ref="title"></h1>
           <div class="view-toggle">
@@ -89,36 +101,41 @@ export class App {
           </div>
           <button class="icon-btn" data-act="help" title="">?</button>
         </header>
-        <div class="stage">
+        <div class="stage-bar hidden" data-ref="td3" data-ui="td3">
+          <button type="button" data-act="top"></button>
+          <button type="button" data-act="angled"></button>
+          <button type="button" data-act="ceiling"></button>
+        </div>
+        <div class="stage" data-ui="stage">
           <canvas id="view2d"></canvas>
           <canvas id="view3d" class="hidden"></canvas>
-          <div class="hint" data-ref="hint"></div>
-          <div class="badge" data-ref="badge"></div>
-          <div class="collision hidden" data-ref="collision"></div>
-          <div class="td3 hidden" data-ref="td3">
-            <button type="button" data-act="top"></button>
-            <button type="button" data-act="angled"></button>
-            <button type="button" data-act="ceiling"></button>
+          <div class="stage-status" data-ui="status">
+            <div class="hint" data-ref="hint"></div>
+            <div class="badge" data-ref="badge"></div>
+            <div class="collision hidden" data-ref="collision"></div>
           </div>
         </div>
-        <div class="col-right">
-          <div class="modebar">
+        <footer class="dock" data-ui="dock">
+          <div class="toast-slot" data-ui="toast-slot">
+            <div class="toast hidden" data-ref="toast"></div>
+          </div>
+          <div class="modebar" data-ui="modebar">
             <button type="button" data-mode="look"></button>
             <button type="button" data-mode="edit"></button>
+            <button type="button" data-act="rooms" data-ref="rooms-btn"></button>
             <button type="button" data-act="undo">↩</button>
             <button type="button" data-act="redo">↪</button>
             <button type="button" data-act="fit">⤢</button>
           </div>
-          <div class="tools" data-ref="tools"></div>
-          <div class="sheet" data-ref="sheet">
-            <div class="sheet-handle" data-act="sheet"></div>
+          <div class="tools" data-ref="tools" data-ui="tools"></div>
+          <div class="sheet" data-ref="sheet" data-ui="sheet">
+            <div class="sheet-handle" data-act="sheet" title=""></div>
             <div class="sheet-tabs" data-ref="cats"></div>
             <div class="sheet-body" data-ref="body"></div>
           </div>
-        </div>
-        <div class="menu hidden" data-ref="menu"></div>
-        <div class="modal hidden" data-ref="modal"></div>
-        <div class="toast hidden" data-ref="toast"></div>
+        </footer>
+        <div class="menu hidden" data-ref="menu" data-ui="menu"></div>
+        <div class="modal hidden" data-ref="modal" data-ui="modal"></div>
         <input type="file" accept="application/json,.json" hidden data-ref="file" />
       </div>`;
   }
@@ -136,11 +153,18 @@ export class App {
       this.deferredPrompt = e as unknown as { prompt: () => Promise<void> };
       this.sync();
     });
+    window.visualViewport?.addEventListener('scroll', () => this.resize());
+    this.root.addEventListener('focusin', (e) => {
+      if ((e.target as HTMLElement).tagName === 'INPUT' && this.sheetState === 'full') {
+        this.sheetState = 'half';
+        this.resize();
+      }
+    });
   }
 
   private onClick(e: Event): void {
     const t = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-act],[data-view],[data-mode],[data-tool],[data-cat],[data-item],[data-close]',
+      '[data-act],[data-view],[data-mode],[data-tool],[data-cat],[data-item],[data-close],[data-sheet],[data-select-room]',
     );
     if (!t) return;
     if (t.dataset.view) {
@@ -177,6 +201,19 @@ export class App {
       this.addFurniture(t.dataset.item);
       return;
     }
+    if (t.dataset.sheet) {
+      this.sheetTab = t.dataset.sheet as 'furniture' | 'rooms';
+      if (this.sheetState === 'collapsed') this.sheetState = 'half';
+      this.sync();
+      return;
+    }
+    if (t.dataset.selectRoom) {
+      store.selectRoom(t.dataset.selectRoom);
+      this.sheetTab = 'rooms';
+      if (this.sheetState === 'collapsed') this.sheetState = 'half';
+      this.sync();
+      return;
+    }
     if (t.dataset.close) {
       this.el('[data-ref="menu"]').classList.add('hidden');
       this.el('[data-ref="modal"]').classList.add('hidden');
@@ -200,8 +237,13 @@ export class App {
         this.view3d?.frame();
         break;
       case 'sheet':
-        this.sheetOpen = !this.sheetOpen;
-        this.sync();
+        this.cycleSheet();
+        break;
+      case 'rooms':
+        this.openRoomsPanel();
+        break;
+      case 'add-room':
+        this.addDefaultRoom();
         break;
       case 'top':
         this.view3d?.setTopView(true);
@@ -331,10 +373,29 @@ export class App {
           const n = Number(input.value);
           if (Number.isFinite(n) && n > 0) r[rkey] = n;
         }
+        if (rkey === 'width' || rkey === 'depth') {
+          const n = Number(input.value);
+          if (!Number.isFinite(n) || n < 30) return;
+          const size = roomRectSize(r.vertices);
+          const w = rkey === 'width' ? n : size.w;
+          const d = rkey === 'depth' ? n : size.d;
+          r.vertices = setRoomRectSize(r.vertices, w, d);
+          r.openings = clampOpeningsToWalls(r.vertices, r.openings);
+        }
         if (rkey === 'wallLength' && store.selectedEdge) {
           const n = Number(input.value);
-          if (Number.isFinite(n) && n > 10)
+          if (Number.isFinite(n) && n > 10) {
             r.vertices = setEdgeLength(r.vertices, store.selectedEdge.edge, n);
+            r.openings = clampOpeningsToWalls(r.vertices, r.openings);
+          }
+        }
+        if (rkey.startsWith('wall:')) {
+          const edge = Number(rkey.slice(5));
+          const n = Number(input.value);
+          if (Number.isFinite(edge) && Number.isFinite(n) && n > 10) {
+            r.vertices = setEdgeLength(r.vertices, edge, n);
+            r.openings = clampOpeningsToWalls(r.vertices, r.openings);
+          }
         }
       }, false);
     }
@@ -420,6 +481,10 @@ export class App {
       this.view3d.syncControls();
     }
     if (mode === 'look') store.setTool('select');
+    if (mode === 'edit') {
+      if (window.innerHeight < 450) this.sheetState = 'collapsed';
+      else if (this.sheetState === 'collapsed') this.sheetState = 'half';
+    }
     this.sync();
     if (!silent) this.toast(this.msg(mode === 'look' ? 'toastLook' : 'toastEdit'));
   }
@@ -439,8 +504,108 @@ export class App {
   }
 
   private resize(): void {
+    this.layoutChrome();
     this.view2d.resize();
     this.view3d?.resize();
+  }
+
+  private layoutChrome(): void {
+    const app = this.root.querySelector('.app') as HTMLElement | null;
+    if (!app) return;
+    const vv = window.visualViewport;
+    const h = Math.round(vv?.height ?? window.innerHeight);
+    const top = Math.round(vv?.offsetTop ?? 0);
+    app.style.height = `${h}px`;
+    app.style.top = `${top}px`;
+    const sheet = this.root.querySelector<HTMLElement>('[data-ref="sheet"]');
+    if (
+      !sheet ||
+      sheet.classList.contains('hidden') ||
+      window.matchMedia('(min-width: 900px)').matches
+    ) {
+      if (sheet && window.matchMedia('(min-width: 900px)').matches) sheet.style.height = '';
+      return;
+    }
+    const focused = document.activeElement as HTMLElement | null;
+    const typing = !!(
+      focused &&
+      this.root.contains(focused) &&
+      (focused.tagName === 'INPUT' || focused.tagName === 'TEXTAREA')
+    );
+    app.classList.toggle('kb-open', typing && h < 580);
+    const topH = (this.root.querySelector('.topbar') as HTMLElement | null)?.offsetHeight ?? 52;
+    const stageBar = this.root.querySelector('.stage-bar') as HTMLElement | null;
+    const barH = stageBar && !stageBar.classList.contains('hidden') ? stageBar.offsetHeight : 0;
+    const modeH = (this.root.querySelector('.modebar') as HTMLElement | null)?.offsetHeight ?? 52;
+    const tools = this.root.querySelector('.tools') as HTMLElement | null;
+    const toolsHidden =
+      !tools || tools.style.display === 'none' || app.classList.contains('kb-open');
+    const toolsH = toolsHidden ? 0 : tools.offsetHeight;
+    const toastH =
+      (this.root.querySelector('.toast-slot') as HTMLElement | null)?.offsetHeight ?? 0;
+    const dock = this.root.querySelector('.dock') as HTMLElement | null;
+    const dockPad = dock ? parseFloat(getComputedStyle(dock).paddingBottom) || 0 : 0;
+    const reserved = topH + barH + modeH + toolsH + toastH + dockPad;
+    const minStage = Math.min(
+      140,
+      Math.max(typing ? 72 : 88, Math.round(h * (h < 420 ? 0.2 : 0.26))),
+    );
+    const maxSheet = Math.max(40, h - reserved - minStage);
+    let target: number;
+    if (this.sheetState === 'collapsed') {
+      const handle = sheet.querySelector('.sheet-handle') as HTMLElement | null;
+      const tabs = sheet.querySelector('.sheet-tabs') as HTMLElement | null;
+      target = (handle?.offsetHeight ?? 22) + (tabs?.offsetHeight ?? 0);
+    } else if (this.sheetState === 'half') {
+      const floor = h < 420 ? 96 : 140;
+      const ratio = h < 420 ? 0.28 : 0.36;
+      target = Math.min(maxSheet, Math.max(floor, Math.round(h * ratio)));
+    } else {
+      target = maxSheet;
+    }
+    if (typing) target = Math.min(maxSheet, Math.max(target, Math.min(maxSheet, 200)));
+    sheet.style.height = `${Math.min(target, maxSheet)}px`;
+    if (typing && focused) {
+      requestAnimationFrame(() => focused.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    }
+  }
+
+  private cycleSheet(): void {
+    const order: Array<'collapsed' | 'half' | 'full'> = ['collapsed', 'half', 'full'];
+    this.sheetState = order[(order.indexOf(this.sheetState) + 1) % order.length];
+    this.sync();
+  }
+
+  private openRoomsPanel(): void {
+    if (this.mode !== 'edit') this.applyMode('edit', true);
+    this.sheetTab = 'rooms';
+    this.sheetState = 'half';
+    if (!store.selectedRoomId && store.plan.rooms[0]) store.selectRoom(store.plan.rooms[0].id);
+    this.sync();
+  }
+
+  private addDefaultRoom(): void {
+    const b = planBounds(store.plan.rooms, store.plan.furniture);
+    const x = Number.isFinite(b.max.x) ? b.max.x + 40 : 0;
+    const y = Number.isFinite(b.min.y) ? b.min.y : 0;
+    const id = newId('room');
+    const n = store.plan.rooms.length + 1;
+    store.mutate((plan) => {
+      plan.rooms.push({
+        id,
+        name: `${t(store.settings.lang, 'roomSize')} ${n}`,
+        height: DEFAULT_HEIGHT,
+        wallThickness: DEFAULT_WALL,
+        vertices: rectVertices(x, y, 400, 300),
+        openings: [],
+        floorColor: '#c9c3b6',
+        wallColor: '#efeae0',
+      });
+    });
+    store.selectRoom(id);
+    this.sheetTab = 'rooms';
+    if (this.sheetState === 'collapsed') this.sheetState = 'half';
+    requestAnimationFrame(() => this.view2d.fit());
   }
 
   private withSelected(fn: (f: Furniture) => void): void {
@@ -618,8 +783,12 @@ export class App {
     const el = this.el('[data-ref="toast"]');
     el.textContent = text;
     el.classList.remove('hidden');
+    this.resize();
     window.clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => el.classList.add('hidden'), 2800);
+    this.toastTimer = window.setTimeout(() => {
+      el.classList.add('hidden');
+      this.resize();
+    }, 2800);
   }
 
   private openMenu(): void {
@@ -688,6 +857,19 @@ export class App {
     this.view3d?.syncFromStore();
     this.el('[data-ref="collision"]').classList.toggle('hidden', !this.view2d.colliding);
     this.el('[data-ref="collision"]').textContent = this.msg('collision');
+    if (store.selectedFurnitureId && store.selectedFurnitureId !== this.lastFurnSel) {
+      this.sheetTab = 'furniture';
+      if (this.mode === 'edit' && this.sheetState === 'collapsed') this.sheetState = 'half';
+    } else if (
+      !store.selectedFurnitureId &&
+      store.selectedRoomId &&
+      store.selectedRoomId !== this.lastRoomSel
+    ) {
+      this.sheetTab = 'rooms';
+      if (this.mode === 'edit' && this.sheetState === 'collapsed') this.sheetState = 'half';
+    }
+    this.lastFurnSel = store.selectedFurnitureId;
+    this.lastRoomSel = store.selectedRoomId;
     const lang = store.settings.lang;
     const key = [
       lang,
@@ -700,10 +882,16 @@ export class App {
       store.history.canUndo,
       store.history.canRedo,
       this.category,
-      this.sheetOpen,
+      this.sheetState,
+      this.sheetTab,
       this.view3d?.ceiling,
       store.plan.name,
-      store.plan.rooms.length,
+      store.plan.rooms
+        .map((r) => {
+          const s = roomRectSize(r.vertices);
+          return `${r.id}:${r.name}:${Math.round(s.w)}x${Math.round(s.d)}x${Math.round(r.height)}`;
+        })
+        .join(','),
       store.plan.furniture.length,
     ].join('|');
     if (key === this.chromeKey) {
@@ -715,12 +903,21 @@ export class App {
   }
 
   private updateLiveFields(): void {
-    const f = store.selectedFurniture;
-    if (!f) return;
     const root = this.el('[data-ref="body"]');
-    for (const name of ['x', 'y', 'w', 'd', 'h', 'rot'] as const) {
-      const input = root.querySelector<HTMLInputElement>(`[data-f="${name}"]`);
-      if (input && document.activeElement !== input) input.value = String(Math.round(f[name]));
+    const f = store.selectedFurniture;
+    if (f) {
+      for (const name of ['x', 'y', 'w', 'd', 'h', 'rot'] as const) {
+        const input = root.querySelector<HTMLInputElement>(`[data-f="${name}"]`);
+        if (input && document.activeElement !== input) input.value = String(Math.round(f[name]));
+      }
+    }
+    const room = store.selectedRoom;
+    if (room && isAxisAlignedRect(room.vertices)) {
+      const size = roomRectSize(room.vertices);
+      const wIn = root.querySelector<HTMLInputElement>('[data-r="width"]');
+      const dIn = root.querySelector<HTMLInputElement>('[data-r="depth"]');
+      if (wIn && document.activeElement !== wIn) wIn.value = String(Math.round(size.w));
+      if (dIn && document.activeElement !== dIn) dIn.value = String(Math.round(size.d));
     }
   }
 
@@ -746,6 +943,11 @@ export class App {
       !store.history.canRedo;
     (this.root.querySelector('[data-act="undo"]') as HTMLElement).title = this.msg('undo');
     (this.root.querySelector('[data-act="redo"]') as HTMLElement).title = this.msg('redo');
+    const roomsBtn = this.root.querySelector('[data-act="rooms"]') as HTMLElement | null;
+    if (roomsBtn) {
+      roomsBtn.textContent = this.msg('rooms');
+      roomsBtn.classList.toggle('active', this.mode === 'edit' && this.sheetTab === 'rooms');
+    }
     const show3d = this.webgl && store.settings.view === '3d';
     this.el('#view2d').classList.toggle('hidden', show3d);
     this.el('#view3d').classList.toggle('hidden', !show3d);
@@ -776,19 +978,15 @@ export class App {
         ? `<button type="button" data-act="close-poly">${this.msg('closePoly')}</button>
            <button type="button" class="ghost" data-act="cancel-draw">${this.msg('cancelDraw')}</button>`
         : '');
-    const side = this.root.querySelector('.col-right') as HTMLElement | null;
-    if (side) {
-      side.classList.toggle('compact', this.mode !== 'edit');
-      side.style.width = '';
-    }
     const sheet = this.el('[data-ref="sheet"]');
-    sheet.classList.toggle('collapsed', !this.sheetOpen);
-    sheet.style.display = this.mode === 'edit' ? 'flex' : 'none';
+    const showSheet = this.mode === 'edit';
+    sheet.classList.toggle('hidden', !showSheet);
+    sheet.dataset.state = this.sheetState;
     const cats = this.el('[data-ref="cats"]');
-    cats.innerHTML = CATEGORIES.map(
-      (c) =>
-        `<button type="button" data-cat="${c}" class="${this.category === c ? 'active' : ''}">${catLabel(lang, c)}</button>`,
-    ).join('');
+    const tabBtn = (id: 'furniture' | 'rooms', label: string) =>
+      `<button type="button" data-sheet="${id}" class="${this.sheetTab === id ? 'active' : ''}">${label}</button>`;
+    cats.innerHTML =
+      tabBtn('furniture', this.msg('furnitureTab')) + tabBtn('rooms', this.msg('roomsTab'));
     this.el('[data-ref="body"]').innerHTML = this.bodyHtml();
     this.view2d.draw();
     this.resize();
@@ -796,8 +994,8 @@ export class App {
 
   private bodyHtml(): string {
     const lang = store.settings.lang;
+    if (this.sheetTab === 'rooms') return this.roomsHtml();
     const f = store.selectedFurniture;
-    const room = store.selectedRoom;
     if (f) {
       return `
         <div class="props">
@@ -818,9 +1016,49 @@ export class App {
           </div>
         </div>`;
     }
+    const cats = CATEGORIES.map(
+      (c) =>
+        `<button type="button" data-cat="${c}" class="${this.category === c ? 'active' : ''}">${catLabel(lang, c)}</button>`,
+    ).join('');
+    const items = CATALOG.filter((c) => c.category === this.category)
+      .map(
+        (c) => `
+        <button type="button" class="cat-item" data-item="${c.id}">
+          <strong>${itemLabel(lang, c.id)}</strong>
+          <small>${c.w}×${c.d}×${c.h} cm</small>
+        </button>`,
+      )
+      .join('');
+    return `<div class="sheet-cats">${cats}</div><div class="catalog-grid">${items}</div>`;
+  }
+
+  private roomsHtml(): string {
+    const rooms = store.plan.rooms;
+    const list =
+      rooms
+        .map((r) => {
+          const size = roomRectSize(r.vertices);
+          const dim = isAxisAlignedRect(r.vertices)
+            ? `${Math.round(size.w)} × ${Math.round(size.d)} × ${Math.round(r.height)} cm`
+            : `${r.vertices.length} ${this.msg('wall')} · ${Math.round(r.height)} cm`;
+          const active = store.selectedRoomId === r.id ? 'active' : '';
+          return `<button type="button" class="room-item ${active}" data-select-room="${r.id}">
+            <strong>${escapeAttr(r.name || r.id)}</strong>
+            <small>${dim}</small>
+          </button>`;
+        })
+        .join('') || `<p>${this.msg('noRooms')}</p>`;
+    const room = store.selectedRoom;
+    let details = '';
     if (room) {
-      const edge = store.selectedEdge;
-      const len = edge ? Math.round(edgeLength(room.vertices, edge.edge)) : '';
+      const rect = isAxisAlignedRect(room.vertices);
+      const size = roomRectSize(room.vertices);
+      const walls = room.vertices
+        .map((_, i) => {
+          const len = Math.round(edgeLength(room.vertices, i));
+          return `<label>${this.msg('wall')} ${i + 1} (cm)<input type="number" data-r="wall:${i}" value="${len}" /></label>`;
+        })
+        .join('');
       const openings = room.openings
         .map(
           (o) => `
@@ -834,28 +1072,32 @@ export class App {
           </label>`,
         )
         .join('');
-      return `
+      details = `
         <div class="props">
           <label class="span2">${this.msg('name')}<input data-r="name" value="${escapeAttr(room.name)}" /></label>
+          ${
+            rect
+              ? `<label>${this.msg('width')} (cm)<input type="number" data-r="width" value="${Math.round(size.w)}" /></label>
+                 <label>${this.msg('depth')} (cm)<input type="number" data-r="depth" value="${Math.round(size.d)}" /></label>`
+              : ''
+          }
           <label>${this.msg('height')} (cm)<input type="number" data-r="height" value="${Math.round(room.height)}" /></label>
           <label>${this.msg('wallThickness')} (cm)<input type="number" data-r="wallThickness" value="${Math.round(room.wallThickness)}" /></label>
-          ${edge ? `<label class="span2">${this.msg('wallLength')} (cm)<input type="number" data-r="wallLength" value="${len}" /></label>` : ''}
+          ${rect ? `<p class="span2" style="margin:0;color:var(--muted);font-size:12px">${this.msg('dimensions')}: ${Math.round(size.w)} × ${Math.round(size.d)} cm</p>` : `<div class="span2">${walls}</div>`}
           <label>${this.msg('color')}<input type="color" data-r="color" value="${toHex(room.wallColor)}" /></label>
           <label>${this.msg('roomSize')}<input type="color" data-r="floor" value="${toHex(room.floorColor)}" /></label>
           ${openings}
           <div class="row"><button type="button" class="danger" data-act="del">${this.msg('delete')}</button></div>
         </div>`;
     }
-    const items = CATALOG.filter((c) => c.category === this.category)
-      .map(
-        (c) => `
-        <button type="button" class="cat-item" data-item="${c.id}">
-          <strong>${itemLabel(lang, c.id)}</strong>
-          <small>${c.w}×${c.d}×${c.h} cm</small>
-        </button>`,
-      )
-      .join('');
-    return `<div class="catalog-grid">${items}</div>`;
+    return `
+      <div class="room-list">${list}</div>
+      ${details}
+      <div class="row room-actions">
+        <button type="button" data-act="add-room">${this.msg('addRoom')}</button>
+        <button type="button" data-tool="rect">${this.msg('toolRect')}</button>
+        <button type="button" data-tool="poly">${this.msg('toolPoly')}</button>
+      </div>`;
   }
 }
 

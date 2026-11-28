@@ -239,3 +239,44 @@ export function rectVertices(x: number, y: number, w: number, d: number): Vec2[]
     { x, y: y + d },
   ];
 }
+
+export function isAxisAlignedRect(verts: Vec2[]): boolean {
+  if (verts.length !== 4) return false;
+  for (let i = 0; i < 4; i++) {
+    const { a, b } = edgeAt(verts, i);
+    const horiz = Math.abs(a.y - b.y) < 0.5;
+    const vert = Math.abs(a.x - b.x) < 0.5;
+    if (!horiz && !vert) return false;
+  }
+  return Math.abs(polygonArea(verts)) > 1;
+}
+
+export function roomRectSize(verts: Vec2[]): { w: number; d: number } {
+  const b = polygonBounds(verts);
+  return { w: b.max.x - b.min.x, d: b.max.y - b.min.y };
+}
+
+/** Rebuild an axis-aligned rectangle from its min corner, keeping CCW order. */
+export function setRoomRectSize(verts: Vec2[], w: number, d: number): Vec2[] {
+  const b = polygonBounds(verts);
+  const nw = Math.max(30, w);
+  const nd = Math.max(30, d);
+  return ensureCcw([
+    { x: b.min.x, y: b.min.y },
+    { x: b.min.x + nw, y: b.min.y },
+    { x: b.min.x + nw, y: b.min.y + nd },
+    { x: b.min.x, y: b.min.y + nd },
+  ]);
+}
+
+export function clampOpeningsToWalls<T extends { edge: number; offset: number; width: number }>(
+  verts: Vec2[],
+  openings: T[],
+): T[] {
+  return openings.map((o) => {
+    const L = edgeLength(verts, o.edge);
+    const width = Math.min(o.width, Math.max(10, L - 4));
+    const offset = Math.max(0, Math.min(o.offset, Math.max(0, L - width)));
+    return { ...o, width, offset };
+  });
+}
