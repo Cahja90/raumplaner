@@ -1,0 +1,5 @@
+PASS  file  2d: 786x1702 bright=1183/1190; 3d: 786x1702 bright=1132/1190; edit-added: 786x1702 bright=949/1190; drag: 786x1702 bright=949/1190; undo: 786x1702 bright=1153/1190; save download: Beispielraum.json
+PASS  opaque  2d: 786x1702 bright=1181/1190; 3d: 786x1702 bright=1134/1190; edit-added: 786x1702 bright=957/1190; drag: 786x1702 bright=956/1190; undo: 786x1702 bright=1163/1190; save clicked (opaque origin; download may be blocked)
+PASS  http  2d: 786x1702 bright=1183/1190; 3d: 786x1702 bright=1132/1190; edit-added: 786x1702 bright=949/1190; drag: 786x1702 bright=949/1190; undo: 786x1702 bright=1153/1190; save download: Beispielraum.json
+PASS  http-nowebgl  2d: 786x1702 bright=1122/1190; webgl notice present; 2d-nowebgl: 786x1702 bright=1122/1190; edit-added: 786x1702 bright=949/1190; drag: 786x1702 bright=949/1190; undo: 786x1702 bright=1153/1190; save download: Beispielraum.json
+PASS  http-swiftshader  2d: 786x1702 bright=1185/1190; 3d: 786x1702 bright=1132/1190; edit-added: 786x1702 bright=950/1190; drag: 786x1702 bright=950/1190; undo: 786x1702 bright=1154/1190; save download: Beispielraum.json
