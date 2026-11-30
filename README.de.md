@@ -35,7 +35,7 @@ Weitere Bilder: [docs/screenshots](docs/screenshots).
 Der Planer ist als **installierbare PWA** auf Cloudflare gedacht (ein Worker namens `raumplaner`, statische Dateien, kostenlose `*.workers.dev`-Adresse — ohne weitere Domain oder DNS-Änderungen).
 
 - Quellcode: [github.com/Cahja90/raumplaner](https://github.com/Cahja90/raumplaner)
-- Live-Seite: _Die `*.workers.dev`-URL erscheint nach dem ersten `npm run deploy`._
+- Live-Seite: [https://raumplaner.cahja90.workers.dev](https://raumplaner.cahja90.workers.dev)
 
 Auf dem Handy die Live-Seite in **Chrome** (Android) oder **Safari** (iOS) öffnen. Dann:
 

@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ALLOWED = 'raumplaner';
 
 const raw = readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8');
-const cfg = JSON.parse(raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''));
+const cfg = JSON.parse(raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/,\s*([}\]])/g, '$1'));
 if (cfg.name !== ALLOWED) {
   console.error(`Refusing to deploy: wrangler.jsonc name is "${cfg.name}", expected "${ALLOWED}".`);
   process.exit(1);

@@ -86,5 +86,7 @@ describe('README hosting section', () => {
     expect(de).toMatch(/Cloudflare/);
     expect(de).toMatch(/installier/i);
     expect(de).toMatch(/raumplaner/);
+    expect(en).toContain('https://raumplaner.cahja90.workers.dev');
+    expect(de).toContain('https://raumplaner.cahja90.workers.dev');
   });
 });
