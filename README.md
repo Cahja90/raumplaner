@@ -35,9 +35,8 @@ More images: [docs/screenshots](docs/screenshots).
 The planner is meant to be used as an **installable PWA** on Cloudflare (a Worker named `raumplaner`, static assets, free `*.workers.dev` URL — no extra domain or DNS changes).
 
 - Source: [github.com/Cahja90/raumplaner](https://github.com/Cahja90/raumplaner)
-- Live site: [https://raumplaner.cahja90.workers.dev](https://raumplaner.cahja90.workers.dev)
 
-On your phone, open the live site in **Chrome** (Android) or **Safari** (iOS). Then:
+On your phone, open your deployed site in **Chrome** (Android) or **Safari** (iOS). Then:
 
 - Android / Chrome: menu → **Install app** or **Add to Home screen**
 - iOS / Safari: Share → **Add to Home Screen**
