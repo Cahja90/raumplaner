@@ -30,9 +30,35 @@ Freier **2D-/3D-Raumplaner** für den Browser. Zeichne Räume, setze Türen und 
 
 Weitere Bilder: [docs/screenshots](docs/screenshots).
 
-## Ausprobieren
+## Gehostete App (als App aufs Handy)
 
-Solange keine öffentliche Website veröffentlicht ist, kannst du die App selbst starten:
+Der Planer ist als **installierbare PWA** auf Cloudflare gedacht (ein Worker namens `raumplaner`, statische Dateien, kostenlose `*.workers.dev`-Adresse — ohne weitere Domain oder DNS-Änderungen).
+
+- Quellcode: [github.com/Cahja90/raumplaner](https://github.com/Cahja90/raumplaner)
+- Live-Seite: _Die `*.workers.dev`-URL erscheint nach dem ersten `npm run deploy`._
+
+Auf dem Handy die Live-Seite in **Chrome** (Android) oder **Safari** (iOS) öffnen. Dann:
+
+- Android / Chrome: Menü → **App installieren** bzw. **Zum Startbildschirm hinzufügen**
+- iOS / Safari: Teilen → **Zum Home-Bildschirm**
+
+Nach dem ersten Besuch funktioniert die App auch offline. Cloudflare liefert HTTPS, das die PWA braucht.
+
+### Auf Cloudflare veröffentlichen (nur dieses Projekt)
+
+```bash
+npm install
+npm run deploy
+```
+
+Damit wird `dist/` gebaut und **nur** der Worker namens `raumplaner` veröffentlicht. Andere Worker, Pages-Projekte, Domains, DNS-Einträge oder Routen bleiben unberührt.
+
+Die GitHub Action auf `main` führt die Tests aus und veröffentlicht denselben Worker. In diesem Repository diese Secrets setzen (nicht in anderen Repos):
+
+- `CLOUDFLARE_API_TOKEN` — Token mit Recht, Worker zu bearbeiten
+- `CLOUDFLARE_ACCOUNT_ID` — deine Account-ID
+
+## Lokal ausprobieren
 
 ```bash
 npm install
@@ -60,7 +86,7 @@ Die Datei liegt unter `standalone/index.html` (eine einzige Datei, kein `type=mo
 
 ### Selbst hosten
 
-Der Ordner `dist/` enthält nur statische Dateien (`base: './'`). Du kannst ihn auf jeden statischen Webspace legen (nginx, GitHub Pages, Netlify, Cloudflare Pages, Caddy, …). Für eine installierbare PWA ist HTTPS nötig.
+Der Ordner `dist/` enthält nur statische Dateien (Standard `base: './'`). Du kannst ihn auf jeden statischen Webspace legen (nginx, GitHub Pages, Netlify, Caddy, …). Für eine installierbare PWA ist HTTPS nötig. Der offizielle Host ist der Cloudflare-Worker oben (`npm run deploy` oder die GitHub Action).
 
 ## Bedienung
 
@@ -77,10 +103,11 @@ Tastatur (Desktop): Strg+Z / Strg+Y, Entfernen, R (90° drehen), Strg+D (duplizi
 ## Entwicklung
 
 ```bash
-npm test          # Unit-Tests (Vitest)
+npm test          # Unit-Tests (Vitest), inkl. Hosting-/PWA-Prüfungen
 npm run lint      # ESLint
 npm run format    # Prettier
 npm run build     # Typecheck + Vite-Build
+npm run deploy    # nur den Worker raumplaner veröffentlichen
 ```
 
 Technik: Vite, TypeScript, three.js, normales DOM. Im Plan gelten Zentimeter, in der 3D-Ansicht Meter.

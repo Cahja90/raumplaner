@@ -30,9 +30,35 @@ Open-source **2D / 3D room planner** for the web. Draw rooms, place doors and wi
 
 More images: [docs/screenshots](docs/screenshots).
 
-## Try it
+## Hosted app (install on your phone)
 
-Until a public host is published, you can run it yourself:
+The planner is meant to be used as an **installable PWA** on Cloudflare (a Worker named `raumplaner`, static assets, free `*.workers.dev` URL — no extra domain or DNS changes).
+
+- Source: [github.com/Cahja90/raumplaner](https://github.com/Cahja90/raumplaner)
+- Live site: _the `*.workers.dev` URL is printed by `npm run deploy` after the first Cloudflare publish._
+
+On your phone, open the live site in **Chrome** (Android) or **Safari** (iOS). Then:
+
+- Android / Chrome: menu → **Install app** or **Add to Home screen**
+- iOS / Safari: Share → **Add to Home Screen**
+
+After the first visit the app works offline. Cloudflare serves it over HTTPS, which the PWA needs.
+
+### Deploy to Cloudflare (this project only)
+
+```bash
+npm install
+npm run deploy
+```
+
+This builds `dist/` and deploys **only** the Worker named `raumplaner`. It does not change other Workers, Pages projects, domains, DNS records, or routes.
+
+CI (GitHub Actions on `main`) runs the tests, then deploys the same Worker. Add these repository secrets (never to other repos):
+
+- `CLOUDFLARE_API_TOKEN` — a token that can edit Workers
+- `CLOUDFLARE_ACCOUNT_ID` — your account ID
+
+## Try it locally
 
 ```bash
 npm install
@@ -60,7 +86,7 @@ This writes one self-contained HTML file to `standalone/index.html` (classic IIF
 
 ### Self-hosting
 
-The contents of `dist/` are static files (`base: './'`). Upload them to any static host (nginx, GitHub Pages, Netlify, Cloudflare Pages, Caddy, etc.). HTTPS is required for a fully installable PWA.
+The contents of `dist/` are static files (default `base: './'`). Upload them to any static host (nginx, GitHub Pages, Netlify, Caddy, etc.). HTTPS is required for a fully installable PWA. The official host is the Cloudflare Worker described above (`npm run deploy` or the GitHub Action).
 
 ## Usage
 
@@ -77,10 +103,11 @@ Keyboard (desktop): Ctrl+Z / Ctrl+Y or Shift+Ctrl+Z, Delete, R (rotate 90°), Ct
 ## Development
 
 ```bash
-npm test          # unit tests (Vitest)
+npm test          # unit tests (Vitest), including hosting/PWA config checks
 npm run lint      # ESLint
 npm run format    # Prettier
 npm run build     # typecheck + Vite production build
+npm run deploy    # build and publish the raumplaner Worker only
 ```
 
 Stack: Vite, TypeScript, three.js, vanilla DOM. Plan units are centimetres. The 3D view converts them to metres.

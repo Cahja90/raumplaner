@@ -1,0 +1,42 @@
+# Deploys only the Worker named "raumplaner" from this repository.
+# Does not touch any other Cloudflare project, domain, DNS record, route, or Worker.
+name: Deploy raumplaner to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-raumplaner
+  cancel-in-progress: true
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_BASE: /
+      - name: Refuse unexpected repository
+        if: github.repository != 'Cahja90/raumplaner' && github.repository != 'Cahja90/raumplaner-app'
+        run: |
+          echo "This workflow only deploys Cahja90/raumplaner or Cahja90/raumplaner-app. Refusing ${GITHUB_REPOSITORY}."
+          exit 1
+      - name: Deploy Worker raumplaner
+        if: github.repository == 'Cahja90/raumplaner' || github.repository == 'Cahja90/raumplaner-app'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
