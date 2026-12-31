@@ -1,21 +1,24 @@
 # Raumplaner
 
-Open-source **2D / 3D room planner** for the web. Draw rooms, place doors and windows, and move furniture. It is built for phones (Android first) and also works on a desktop. German and English. No account required.
+Open-source **2D / 3D room planner** for the web. You can design rooms to your own needs: set the size, add doors and windows, choose floor and wall colours, and place furniture. It is built for phones (Android first) and also works on a desktop. German and English. No account required.
 
 [Deutsch](README.de.md) · [Feature comparison](docs/COMPARISON.md)
 
 ## Features
 
-- Create rooms as a rectangle or as a custom wall polygon; edit wall lengths in centimetres
-- Place doors and windows on walls (width, height, sill)
+- Room wizard: width, depth, height, door, window, wall colour and floor covering
+- Templates for living room, bedroom, kitchen, bath, office, children's room and a small flat
+- Create rooms as a rectangle or as a custom wall polygon; drag walls and corners; edit lengths in centimetres
+- Room area and total area in m²
+- Place doors and windows on walls, slide them along the wall, flip the door swing
 - Several rooms on one apartment floor plan
-- Toggle between a 2D plan and a 3D view
-- Furniture catalog with categories and parametric models
-- Drag, rotate and resize with grid snap, flush-to-wall snap and collision hints
+- Toggle between a 2D plan, a 3D view and a walkthrough
+- Furniture catalog with search, bathroom items and custom furniture in your own sizes
+- Drag, rotate, mirror and resize with grid snap, flush-to-wall snap and collision hints
 - Live dimensions and distances to walls; measure tool and scale
 - Undo / redo
-- Save and load JSON, autosave in the browser
-- Export a PNG of the plan; share via URL (or JSON if the link gets too long)
+- Several plans stay in the browser; save and load JSON
+- Export a PNG or PDF of the plan; share via URL (or JSON if the link gets too long)
 - Installable PWA (manifest + service worker), works offline
 - German and English
 - Help and first-run onboarding
@@ -25,12 +28,14 @@ Open-source **2D / 3D room planner** for the web. Draw rooms, place doors and wi
 
 ![2D plan, desktop](docs/screenshots/desktop-2d.png)
 ![3D view, desktop](docs/screenshots/desktop-3d.png)
+![Start screen on a phone](docs/screenshots/mobile-start.png)
 ![2D plan on a phone](docs/screenshots/mobile-portrait-2d.png)
 ![Edit mode on a phone](docs/screenshots/mobile-portrait-edit.png)
+![Walkthrough on a phone](docs/screenshots/mobile-portrait-3d.png)
 
 More images: [docs/screenshots](docs/screenshots).
 
-## Hosted app (install on your phone)
+## Install on your phone
 
 The planner is meant to be used as an **installable PWA** on Cloudflare (a Worker named `raumplaner`, static assets, free `*.workers.dev` URL — no extra domain or DNS changes).
 

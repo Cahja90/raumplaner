@@ -84,14 +84,14 @@ const html = `<!doctype html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#121417" />
+    <meta name="theme-color" content="#f3efe8" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="description" content="Open-source 2D/3D room planner. Draw rooms, place furniture. Works offline, no account." />
     <link rel="icon" href="${favicon}" />
     <title>Raumplaner</title>
     <style>
-      html,body{margin:0;background:#121417;color:#f3f4f6;font-family:system-ui,sans-serif;height:100%;}
+      html,body{margin:0;background:#f3efe8;color:#1c1915;font-family:Inter,system-ui,sans-serif;height:100%;}
       #rp-boot{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;z-index:20;}
     </style>
   </head>

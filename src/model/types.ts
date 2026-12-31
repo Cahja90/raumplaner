@@ -2,6 +2,9 @@
 
 export type OpeningType = 'door' | 'window';
 
+export type FloorMaterial =
+  'parkett' | 'laminat' | 'fliesen' | 'teppich' | 'beton' | 'vinyl' | 'farbe';
+
 export interface Vec2 {
   x: number;
   y: number;
@@ -18,6 +21,8 @@ export interface Opening {
   height: number;
   /** Sill height in cm (0 for doors). */
   sill: number;
+  /** Door swing: 1 or -1. Windows ignore this. */
+  swing?: 1 | -1;
 }
 
 export interface Room {
@@ -31,6 +36,8 @@ export interface Room {
   openings: Opening[];
   floorColor: string;
   wallColor: string;
+  /** Optional covering; older plans only have floorColor. */
+  floorMaterial?: FloorMaterial;
 }
 
 export interface Furniture {
@@ -66,7 +73,7 @@ export function newId(prefix = 'id'): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function emptyPlan(name = 'Untitled'): Plan {
+export function emptyPlan(name = 'Plan'): Plan {
   return { version: 1, unit: 'cm', name, rooms: [], furniture: [] };
 }
 

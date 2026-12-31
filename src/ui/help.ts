@@ -6,7 +6,9 @@ const de = [
   'Räume: „Rechteck-Raum“ — zwei Ecken tippen. „Raum zeichnen“ — Punkte setzen und das Polygon schließen. Wandlängen kannst du in Zentimetern ändern.',
   'Türen und Fenster sitzen auf Wänden. Tippe die Wand, nachdem du das Werkzeug gewählt hast.',
   'Mehrere Räume ergeben einen Wohnungsgrundriss. Über „Räume“ wählst du einen Raum und änderst Breite, Tiefe, Höhe oder Wandlängen in cm.',
-  'Speichern legt eine JSON-Datei ab; Automatisch speichern sichert im Browser. Du kannst einen Link teilen oder den Grundriss als PNG exportieren.',
+  'Fläche steht in m² am Raum. Wände eines Rechtecks lassen sich ziehen, Ecken ebenfalls. Türen und Fenster schiebst du auf der Wand.',
+  'Vorlagen für Wohnen, Schlafen, Küche, Bad, Büro und eine kleine Wohnung helfen beim Start. Eigenes Möbel bekommt deine Maße.',
+  'Speichern legt eine JSON-Datei ab; mehrere Pläne bleiben im Browser. PNG, PDF, Link teilen. In 3D gibt es einen Rundgang.',
   'Zum Installieren im Browser „Zum Startbildschirm“ nutzen. Die App funktioniert danach auch offline.',
 ];
 
@@ -16,7 +18,9 @@ const en = [
   'Rooms: “Rectangle room” — tap two corners. “Draw room” — tap points and close the polygon. You can edit wall lengths in centimetres.',
   'Doors and windows sit on walls. Choose the tool, then tap a wall.',
   'Several rooms make an apartment floor plan. Use “Rooms” to select a room and edit its width, depth, height or wall lengths in centimetres.',
-  'Save downloads a JSON file; autosave keeps a copy in the browser. You can share a link or export the plan as a PNG.',
+  'Each room shows its area in m². Drag rectangle walls or corners to resize. Slide doors and windows along the wall.',
+  'Templates for living, sleeping, kitchen, bath, office and a small flat help you start. Custom furniture uses your own sizes.',
+  'Save downloads JSON; several plans stay in the browser. Export PNG or PDF, or share a link. 3D includes a walkthrough.',
   'Use “Add to Home Screen” in the browser to install it. After that it also works offline.',
 ];
 

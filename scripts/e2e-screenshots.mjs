@@ -84,6 +84,9 @@ async function shot(page, name) {
   });
   const page = await context.newPage();
   attach(page, 'mobile-portrait');
+  await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(500);
+  await shot(page, 'mobile-start.png');
   await page.goto(url, { waitUntil: 'networkidle' });
   await settle(page, 700);
   const close = page.locator('[data-close="1"]');

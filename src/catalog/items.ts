@@ -1,4 +1,5 @@
-export type Category = 'storage' | 'sleep' | 'living' | 'dining' | 'office' | 'kitchen' | 'decor';
+export type Category =
+  'storage' | 'sleep' | 'living' | 'dining' | 'office' | 'kitchen' | 'bath' | 'decor';
 
 export interface CatalogItem {
   id: string;
@@ -27,7 +28,11 @@ export interface CatalogItem {
     | 'fridge'
     | 'crate'
     | 'sink'
-    | 'nightstand';
+    | 'nightstand'
+    | 'toilet'
+    | 'bathtub'
+    | 'shower'
+    | 'basin';
 }
 
 export const CATALOG: CatalogItem[] = [
@@ -119,6 +124,12 @@ export const CATALOG: CatalogItem[] = [
   },
   { id: 'kitchen-sink', category: 'kitchen', w: 80, d: 60, h: 90, color: '#e0e0e4', kind: 'sink' },
   { id: 'stool-bar', category: 'kitchen', w: 40, d: 40, h: 75, color: '#2d8a5a', kind: 'stool' },
+  // bath
+  { id: 'toilet', category: 'bath', w: 40, d: 65, h: 80, color: '#f4f6f8', kind: 'toilet' },
+  { id: 'washbasin', category: 'bath', w: 60, d: 45, h: 85, color: '#e8eef2', kind: 'basin' },
+  { id: 'shower', category: 'bath', w: 90, d: 90, h: 200, color: '#d5e4ee', kind: 'shower' },
+  { id: 'bathtub', category: 'bath', w: 170, d: 75, h: 55, color: '#f2f4f6', kind: 'bathtub' },
+  { id: 'washer', category: 'bath', w: 60, d: 60, h: 85, color: '#e6e8ea', kind: 'fridge' },
   // decor
   { id: 'plant', category: 'decor', w: 30, d: 30, h: 80, color: '#3d8a3a', kind: 'plant' },
   { id: 'plant-small', category: 'decor', w: 22, d: 22, h: 40, color: '#3d8a3a', kind: 'plant' },
@@ -133,6 +144,7 @@ export const CATEGORIES: Category[] = [
   'dining',
   'office',
   'kitchen',
+  'bath',
   'decor',
 ];
 

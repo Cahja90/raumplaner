@@ -1,47 +1,56 @@
 # Raumplaner
 
-Freier **2D-/3D-Raumplaner** für den Browser. Zeichne Räume, setze Türen und Fenster, stelle Möbel. Gebaut fürs Handy (zuerst Android), läuft auch am Desktop. Deutsch und Englisch. Kein Konto nötig.
+Freier **2D-/3D-Raumplaner** für den Browser. Du kannst jetzt selbst Räume nach deinem Bedarf planen: Maße eingeben, Türen und Fenster setzen, Boden und Wandfarbe wählen und Möbel stellen. Gebaut fürs Handy (zuerst Android), läuft auch am Desktop. Deutsch und Englisch. Kein Konto nötig.
 
 [English README](README.md) · [Vergleich mit anderen Planern](docs/COMPARISON.md)
 
 ## Funktionen
 
-- Räume als Rechteck oder als Polygon; Wandlängen in Zentimetern
-- Türen und Fenster auf Wänden (Breite, Höhe, Brüstung)
+- Raum nach Maß: Breite, Tiefe, Höhe, Tür, Fenster, Wandfarbe und Bodenbelag
+- Vorlagen für Wohnzimmer, Schlafzimmer, Küche, Bad, Büro, Kinderzimmer und eine kleine Wohnung
+- Räume als Rechteck oder als Polygon; Wände und Ecken ziehen, Wandlängen in Zentimetern
+- Fläche jedes Raums und Gesamtfläche in m²
+- Türen und Fenster auf Wänden, entlang der Wand schieben, Türanschlag wechseln
 - Mehrere Räume auf einem Wohnungsgrundriss
-- Wechsel zwischen 2D-Plan und 3D-Ansicht
-- Möbelkatalog mit Kategorien und einfachen parametrischen Modellen
-- Ziehen, drehen, skalieren mit Raster, Wand-Einrasten und Kollisionshinweis
+- Wechsel zwischen 2D-Plan, 3D-Ansicht und Rundgang
+- Möbelkatalog mit Suche, Bad-Objekten und eigenem Möbel in freien Maßen
+- Ziehen, drehen, spiegeln, skalieren mit Raster, Wand-Einrasten und Kollisionshinweis
 - Live-Maße und Abstände zu Wänden; Messwerkzeug und Maßstab
 - Rückgängig / Wiederholen
-- Speichern und Laden als JSON, automatisches Speichern im Browser
-- Grundriss als PNG exportieren; Teilen per URL (oder JSON, wenn der Link zu lang wird)
+- Mehrere Pläne bleiben im Browser; JSON speichern und laden
+- Grundriss als PNG oder PDF; Teilen per Link
 - Installierbare PWA (Manifest + Service Worker), auch offline
 - Deutsch und Englisch
 - Hilfe und Einstiegshilfe
 - Beispielplan: anonymisierter **Beispielraum** (Raum plus Flur)
 
+Die Bedienung orientiert sich an gängigen Planern wie IKEA Kreativ, Planner 5D, Floorplanner und RoomSketcher: erst den Raum festlegen, dann einrichten, Maße und Fläche immer sichtbar, Katalog und Eigenschaften in einer Leiste, die am Handy mit dem Daumen erreichbar bleibt.
+
 ## Screenshots
 
 ![2D-Plan, Desktop](docs/screenshots/desktop-2d.png)
 ![3D-Ansicht, Desktop](docs/screenshots/desktop-3d.png)
+![Startbildschirm am Handy](docs/screenshots/mobile-start.png)
 ![2D-Plan am Handy](docs/screenshots/mobile-portrait-2d.png)
-![Bearbeiten am Handy](docs/screenshots/mobile-portrait-edit.png)
+![Katalog am Handy](docs/screenshots/mobile-portrait-edit.png)
+![Rundgang am Handy](docs/screenshots/mobile-portrait-3d.png)
 
 Weitere Bilder: [docs/screenshots](docs/screenshots).
 
-## Gehostete App (als App aufs Handy)
+## Auf dem Handy installieren
 
 Der Planer ist als **installierbare PWA** auf Cloudflare gedacht (ein Worker namens `raumplaner`, statische Dateien, kostenlose `*.workers.dev`-Adresse — ohne weitere Domain oder DNS-Änderungen).
 
 - Quellcode: [github.com/Cahja90/raumplaner](https://github.com/Cahja90/raumplaner)
 
-Auf dem Handy deine eigene Seite in **Chrome** (Android) oder **Safari** (iOS) öffnen. Dann:
+Auf dem Android-Handy die Seite in **Chrome** öffnen. Dann:
 
-- Android / Chrome: Menü → **App installieren** bzw. **Zum Startbildschirm hinzufügen**
-- iOS / Safari: Teilen → **Zum Home-Bildschirm**
+- Menü → **App installieren** bzw. **Zum Startbildschirm hinzufügen**
+- Danach startet der Raumplaner wie eine App, auch offline nach dem ersten Besuch
 
-Nach dem ersten Besuch funktioniert die App auch offline. Cloudflare liefert HTTPS, das die PWA braucht.
+iPhone / Safari: Teilen → **Zum Home-Bildschirm**.
+
+Cloudflare liefert HTTPS, das die PWA braucht.
 
 ### Auf Cloudflare veröffentlichen (nur dieses Projekt)
 
@@ -89,13 +98,15 @@ Der Ordner `dist/` enthält nur statische Dateien (Standard `base: './'`). Du ka
 
 ## Bedienung
 
-1. **Ansehen**: 2D verschieben (ein Finger) bzw. 3D-Kamera drehen. Zoomen mit zwei Fingern oder dem Mausrad.
-2. **Bearbeiten**: Die Kamera bleibt stehen, Möbel lassen sich ziehen. Am Kreis drehen, an den Ecken skalieren.
-3. **Rechteck-Raum**: zwei Ecken tippen. **Raum zeichnen**: Punkte setzen und das Polygon schließen.
-4. **Tür** oder **Fenster** wählen, dann eine Wand antippen. Eine Wand auswählen, um die Länge in cm zu ändern.
-5. Im Katalog eine Kategorie öffnen und ein Möbelstück in den ausgewählten (oder ersten) Raum setzen.
-6. Mit **Messen** zwei Punkte setzen und optional die echte Länge angeben — der ganze Plan wird skaliert.
-7. Menü: neuer Plan, Beispiel laden, JSON speichern/laden, PNG exportieren, Link teilen, Sprache, Raster / Maße / Einrasten.
+1. Beim Start **Raum nach Maß**, eine **Vorlage** oder den Beispielraum wählen.
+2. **Ansehen**: 2D verschieben (ein Finger) bzw. 3D-Kamera drehen. Zoomen mit zwei Fingern, den Tasten +/− oder dem Mausrad.
+3. **Bearbeiten**: Die Kamera bleibt stehen. Möbel ziehen, am Kreis drehen, an den Ecken skalieren. Lange drücken wechselt vom Ansehen ins Bearbeiten.
+4. **Rechteck-Raum**: zwei Ecken tippen. **Raum zeichnen**: Punkte setzen und das Polygon schließen. Bei einem Rechteck die Wand ziehen, um die Größe zu ändern.
+5. **Tür** oder **Fenster** wählen, dann eine Wand antippen. Die Öffnung lässt sich auf der Wand verschieben.
+6. Im Katalog suchen oder eine Kategorie öffnen und ein Möbelstück setzen. **Eigenes Möbel** nimmt deine Maße.
+7. Unter **Räume** Breite, Tiefe, Höhe, Wandfarbe und Bodenbelag ändern. Die Fläche steht in m².
+8. In 3D **Rundgang**: ziehen zum Umschauen, Steuerkreuz zum Gehen.
+9. Menü: Pläne behalten, JSON, PNG, PDF, Link teilen, Sprache, Raster / Maße / Einrasten.
 
 Tastatur (Desktop): Strg+Z / Strg+Y, Entfernen, R (90° drehen), Strg+D (duplizieren), Pfeiltasten, Esc zum Abbrechen.
 

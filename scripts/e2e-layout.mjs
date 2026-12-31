@@ -225,7 +225,7 @@ try {
 
       await page.locator('[data-sheet="furniture"]').click();
       await page.waitForTimeout(200);
-      await page.locator('[data-item="wardrobe"], .cat-item').first().click();
+      await page.locator('[data-item="wardrobe"]').click();
       await page.waitForTimeout(250);
       const canvas = page.locator('#view2d');
       const box = await canvas.boundingBox();
