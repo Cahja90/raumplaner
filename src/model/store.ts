@@ -11,6 +11,8 @@ export type Lang = 'de' | 'en';
 export type ViewMode = '2d' | '3d';
 export type Tool = 'select' | 'rect' | 'poly' | 'door' | 'window' | 'measure' | 'delete';
 
+export type ThemeMode = 'light' | 'dark';
+
 export interface Settings {
   lang: Lang;
   view: ViewMode;
@@ -18,6 +20,7 @@ export interface Settings {
   showDims: boolean;
   showGrid: boolean;
   snap: boolean;
+  theme: ThemeMode;
 }
 
 const defaultSettings = (): Settings => ({
@@ -27,6 +30,10 @@ const defaultSettings = (): Settings => ({
   showDims: true,
   showGrid: true,
   snap: true,
+  theme:
+    typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light',
 });
 
 type Listener = () => void;

@@ -30,6 +30,7 @@ Die Bedienung orientiert sich an gängigen Planern wie IKEA Kreativ, Planner 5D,
 
 ![2D-Plan, Desktop](docs/screenshots/desktop-2d.png)
 ![3D-Ansicht, Desktop](docs/screenshots/desktop-3d.png)
+![Startbildschirm am Handy](docs/screenshots/mobile-start.png)
 ![2D-Plan am Handy](docs/screenshots/mobile-portrait-2d.png)
 ![Katalog am Handy](docs/screenshots/mobile-portrait-edit.png)
 ![Rundgang am Handy](docs/screenshots/mobile-portrait-3d.png)

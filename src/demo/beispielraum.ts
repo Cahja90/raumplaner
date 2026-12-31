@@ -25,8 +25,9 @@ export function beispielraum(): Plan {
         height: 240,
         wallThickness: 20,
         vertices: mainVerts,
-        floorColor: '#8a8a86',
-        wallColor: '#e4dfd4',
+        floorColor: '#d2b48a',
+        wallColor: '#f4efe6',
+        floorMaterial: 'parkett',
         openings: [
           {
             id: 'win_east',
@@ -63,8 +64,9 @@ export function beispielraum(): Plan {
         height: 240,
         wallThickness: 20,
         vertices: hallVerts,
-        floorColor: '#8a8a86',
-        wallColor: '#e4dfd4',
+        floorColor: '#d2b48a',
+        wallColor: '#f4efe6',
+        floorMaterial: 'parkett',
         openings: [
           {
             id: 'door_hall',
@@ -89,7 +91,7 @@ export function beispielraum(): Plan {
         w: 90,
         d: 200,
         h: 50,
-        color: '#d8d4cc',
+        color: '#e7dfd2',
       },
       {
         id: 'f_stool',
@@ -101,7 +103,7 @@ export function beispielraum(): Plan {
         w: 32,
         d: 32,
         h: 48,
-        color: '#2d8a5a',
+        color: '#cbbba8',
       },
       {
         id: 'f_crate1',
@@ -113,7 +115,7 @@ export function beispielraum(): Plan {
         w: 40,
         d: 30,
         h: 28,
-        color: '#c4121a',
+        color: '#c4a484',
       },
       {
         id: 'f_crate2',
@@ -125,7 +127,7 @@ export function beispielraum(): Plan {
         w: 40,
         d: 30,
         h: 28,
-        color: '#c4121a',
+        color: '#c4a484',
       },
       {
         id: 'f_crate3',
@@ -137,7 +139,7 @@ export function beispielraum(): Plan {
         w: 40,
         d: 30,
         h: 28,
-        color: '#c4121a',
+        color: '#c4a484',
       },
       {
         id: 'f_plant1',
@@ -161,7 +163,7 @@ export function beispielraum(): Plan {
         w: 85,
         d: 70,
         h: 75,
-        color: '#1a1a1c',
+        color: '#8d7354',
       },
       {
         id: 'f_table',
@@ -173,7 +175,7 @@ export function beispielraum(): Plan {
         w: 70,
         d: 50,
         h: 72,
-        color: '#d8d8d0',
+        color: '#e7dfd2',
       },
       {
         id: 'f_plant2',

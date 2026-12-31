@@ -25,7 +25,7 @@ function table(w: number, h: number, d: number, top: number, legs = 0x2a2a28) {
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
       const lg = box(0.04, h - 0.04, 0.04, mat(legs), (h - 0.04) / 2);
-      lg.position.set(sx * (w / 2 - 0.06), 0, sz * (d / 2 - 0.06));
+      lg.position.set(sx * (w / 2 - 0.06), (h - 0.04) / 2, sz * (d / 2 - 0.06));
       g.add(lg);
     }
   return g;
@@ -33,19 +33,25 @@ function table(w: number, h: number, d: number, top: number, legs = 0x2a2a28) {
 
 function wardrobe(w: number, h: number, d: number, color: number) {
   const g = new THREE.Group();
-  g.add(box(w, h, d, mat(color), h / 2));
-  const gap = box(0.01, h * 0.88, 0.01, mat(0x222222), h / 2);
-  gap.position.z = d / 2;
-  g.add(gap);
-  for (const x of [-0.06, 0.06]) {
+  const body = new THREE.Color(color).offsetHSL(0, 0, -0.04).getHex();
+  g.add(box(w, h, d, mat(body), h / 2));
+  const door_w = w / 2 - 0.012;
+  const door_color = new THREE.Color(color).offsetHSL(0, -0.02, 0.05).getHex();
+  for (const x of [-door_w / 2 - 0.004, door_w / 2 + 0.004]) {
+    const door = box(door_w, h - 0.06, 0.018, mat(door_color), h / 2);
+    door.position.set(x, h / 2, d / 2 + 0.004);
+    g.add(door);
+  }
+  for (const x of [-0.05, 0.05]) {
     const handle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.01, 0.01, 0.12, 8),
-      mat(0xc0c0c0, { metalness: 0.8, roughness: 0.3 }),
+      new THREE.CylinderGeometry(0.008, 0.008, 0.14, 10),
+      mat(0xc9c2b6, { metalness: 0.7, roughness: 0.28 }),
     );
-    handle.rotation.x = Math.PI / 2;
-    handle.position.set(x, h * 0.55, d / 2 + 0.01);
+    handle.position.set(x, h * 0.52, d / 2 + 0.02);
     g.add(handle);
   }
+  const plinth = box(w - 0.02, 0.06, d - 0.02, mat(0x3a3128), 0.03);
+  g.add(plinth);
   return g;
 }
 
@@ -75,26 +81,47 @@ function shelf(w: number, h: number, d: number, color: number) {
 
 function bed(w: number, _h: number, d: number, color: number) {
   const g = new THREE.Group();
-  g.add(box(w, 0.18, d, mat(0x5a4030), 0.12));
-  g.add(box(w - 0.04, 0.14, d - 0.06, mat(color), 0.25));
-  const duvet = box(w - 0.02, 0.08, d * 0.72, mat(0xcfcaca), 0.34);
-  duvet.position.z = 0.12;
-  const pillow = box(w * 0.7, 0.1, 0.32, mat(0xe8e6e2), 0.38);
-  pillow.position.z = -d / 2 + 0.28;
-  g.add(duvet, pillow);
+  g.add(box(w, 0.16, d, mat(0x6a4e38), 0.1));
+  const head = box(w, 0.62, 0.06, mat(0x6a4e38), 0.42);
+  head.position.z = -d / 2 + 0.03;
+  g.add(head);
+  g.add(box(w - 0.04, 0.12, d - 0.08, mat(color), 0.26));
+  const duvet = box(w - 0.02, 0.07, d * 0.68, mat(0xcfc4b4), 0.34);
+  duvet.position.z = 0.14;
+  const pillow_l = box(w * 0.38, 0.09, 0.28, mat(0xf3efe8), 0.38);
+  const pillow_r = pillow_l.clone();
+  pillow_l.position.set(-w * 0.2, 0.38, -d / 2 + 0.28);
+  pillow_r.position.set(w * 0.2, 0.38, -d / 2 + 0.28);
+  g.add(duvet, pillow_l, pillow_r);
   return g;
 }
 
 function sofa(w: number, h: number, d: number, color: number) {
   const g = new THREE.Group();
-  g.add(box(w, 0.42, d, mat(color), 0.21));
-  const back = box(w, h - 0.42, 0.16, mat(color), 0.42 + (h - 0.42) / 2);
+  g.add(box(w, 0.28, d, mat(color), 0.2));
+  const back = box(w - 0.08, h - 0.38, 0.14, mat(color), 0.4 + (h - 0.38) / 2);
   back.position.z = -d / 2 + 0.08;
-  const armL = box(0.12, 0.58, d, mat(color), 0.29);
+  const armL = box(0.12, 0.5, d - 0.04, mat(color), 0.32);
   const armR = armL.clone();
   armL.position.x = -w / 2 + 0.06;
   armR.position.x = w / 2 - 0.06;
-  g.add(back, armL, armR);
+  const cushion_color = new THREE.Color(color).offsetHSL(0, -0.04, 0.08).getHex();
+  const seat = box(w - 0.28, 0.1, d - 0.22, mat(cushion_color, { roughness: 0.9 }), 0.38);
+  seat.position.z = 0.04;
+  const cushions = Math.max(1, Math.round(w / 0.7));
+  for (let i = 0; i < cushions; i++) {
+    const cw = (w - 0.32) / cushions - 0.03;
+    const cushion = box(cw, 0.08, d - 0.28, mat(cushion_color, { roughness: 0.92 }), 0.46);
+    cushion.position.set(-w / 2 + 0.16 + cw / 2 + i * (cw + 0.03), 0.46, 0.02);
+    g.add(cushion);
+  }
+  g.add(back, armL, armR, seat);
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const lg = box(0.04, 0.08, 0.04, mat(0x3a3128), 0.04);
+      lg.position.set(sx * (w / 2 - 0.08), 0.04, sz * (d / 2 - 0.08));
+      g.add(lg);
+    }
   return g;
 }
 
@@ -111,7 +138,7 @@ function chair(w: number, h: number, d: number, color: number) {
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
       const lg = box(0.03, 0.45, 0.03, mat(0x333), 0.225);
-      lg.position.set(sx * (w / 2 - 0.05), 0, sz * (d / 2 - 0.05));
+      lg.position.set(sx * (w / 2 - 0.05), 0.225, sz * (d / 2 - 0.05));
       g.add(lg);
     }
   return g;
@@ -125,7 +152,7 @@ function stool(w: number, h: number, d: number, color: number) {
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
       const lg = box(0.025, h, 0.025, mat(0x2a4a8a), h / 2);
-      lg.position.set(sx * w * 0.28, 0, sz * d * 0.28);
+      lg.position.set(sx * w * 0.28, h / 2, sz * d * 0.28);
       g.add(lg);
     }
   return g;
@@ -139,11 +166,15 @@ function plant(w: number, h: number, _d: number, color: number) {
   );
   pot.position.y = h * 0.125;
   g.add(pot);
-  for (let i = 0; i < 5; i++) {
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(w * 0.28, 8, 6), mat(color));
-    const a = i * 1.3;
-    leaf.position.set(Math.cos(a) * w * 0.15, h * 0.45 + (i % 2) * 0.06, Math.sin(a) * w * 0.15);
-    leaf.scale.set(1, 0.7, 1.1);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, h * 0.42, 8), mat(0x3f6a38));
+  stem.position.y = h * 0.38;
+  g.add(stem);
+  for (let i = 0; i < 9; i++) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(w * 0.2, 10, 8), mat(color, { roughness: 0.85 }));
+    const a = i * 0.7;
+    leaf.position.set(Math.cos(a) * w * 0.2, h * 0.48 + (i % 4) * 0.07, Math.sin(a) * w * 0.2);
+    leaf.scale.set(1.15, 0.55, 0.85);
+    leaf.rotation.y = a;
     g.add(leaf);
   }
   return g;
@@ -180,15 +211,18 @@ function fridge(w: number, h: number, d: number, color: number) {
   const g = new THREE.Group();
   g.add(box(w, h, d, mat(color, { roughness: 0.4, metalness: 0.2 }), h / 2));
   const handle = box(0.02, 0.3, 0.02, mat(0x888), h * 0.6);
-  handle.position.set(w / 2, 0, d / 2);
+  handle.position.set(w / 2, h * 0.6, d / 2);
   g.add(handle);
   return g;
 }
 
 function crate(w: number, h: number, d: number, color: number) {
   const g = new THREE.Group();
-  g.add(box(w, h, d, mat(color), h / 2));
-  g.add(box(w - 0.04, 0.06, d - 0.04, mat(0x8a0e14), h - 0.02));
+  g.add(box(w, h * 0.78, d, mat(color), h * 0.39));
+  const lid = box(w + 0.02, h * 0.16, d + 0.02, mat(new THREE.Color(color).offsetHSL(0, 0, -0.08).getHex()), h * 0.86);
+  g.add(lid);
+  const band = box(w * 0.18, h * 0.82, d + 0.01, mat(0x6d3a28), h * 0.42);
+  g.add(band);
   return g;
 }
 
@@ -287,8 +321,8 @@ export function makeFurnitureMesh(f: Furniture, kind: CatalogItem['kind']): THRE
   g.rotation.y = -(f.rot * Math.PI) / 180;
   g.traverse((o) => {
     if (o instanceof THREE.Mesh) {
-      o.castShadow = false;
-      o.receiveShadow = false;
+      o.castShadow = true;
+      o.receiveShadow = true;
       o.userData.furnitureId = f.id;
     }
   });

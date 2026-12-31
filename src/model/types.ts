@@ -73,7 +73,7 @@ export function newId(prefix = 'id'): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function emptyPlan(name = 'Untitled'): Plan {
+export function emptyPlan(name = 'Plan'): Plan {
   return { version: 1, unit: 'cm', name, rooms: [], furniture: [] };
 }
 

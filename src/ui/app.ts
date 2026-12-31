@@ -38,6 +38,8 @@ import { isWebGLAvailable } from '../render/webgl';
 import { storageSet } from '../storage';
 import { scalePlan, View2D } from '../render/view2d';
 import { helpItems } from './help';
+import { cat_icon, icon, kind_icon } from './icons';
+import { tpl_preview } from './tpl_preview';
 
 const ONBOARD_KEY = 'raumplaner.onboarded';
 
@@ -116,13 +118,13 @@ export class App {
     return `
       <div class="app">
         <header class="topbar" data-ui="topbar">
-          <button class="icon-btn" data-act="menu" title="">☰</button>
+          <button class="icon-btn" data-act="menu" title="">${icon('menu')}</button>
           <h1 data-ref="title"></h1>
           <div class="view-toggle">
             <button type="button" data-view="2d"></button>
             <button type="button" data-view="3d"></button>
           </div>
-          <button class="icon-btn" data-act="help" title="">?</button>
+          <button class="icon-btn" data-act="help" title="">${icon('help')}</button>
         </header>
         <div class="stage-bar hidden" data-ref="td3" data-ui="td3">
           <button type="button" data-act="top"></button>
@@ -138,28 +140,27 @@ export class App {
             <div class="collision hidden" data-ref="collision"></div>
           </div>
           <div class="zoom-stack" data-ui="zoom">
-            <button type="button" data-act="zoom-in" title="">+</button>
-            <button type="button" data-act="zoom-out" title="">−</button>
-            <button type="button" data-act="fit" title="">⤢</button>
+            <button type="button" data-act="zoom-in" title="">${icon('plus')}</button>
+            <button type="button" data-act="zoom-out" title="">${icon('minus')}</button>
+            <button type="button" data-act="fit" title="">${icon('fit')}</button>
           </div>
           <div class="walk-pad hidden" data-ref="walkpad" data-ui="walkpad">
-            <button type="button" class="up" data-walk="f">▲</button>
-            <button type="button" class="left" data-walk="l">◀</button>
-            <button type="button" class="down" data-walk="b">▼</button>
-            <button type="button" class="right" data-walk="r">▶</button>
+            <button type="button" class="up" data-walk="f">${icon('up')}</button>
+            <button type="button" class="left" data-walk="l">${icon('left')}</button>
+            <button type="button" class="down" data-walk="b">${icon('down')}</button>
+            <button type="button" class="right" data-walk="r">${icon('right')}</button>
           </div>
-        </div>
-        <footer class="dock" data-ui="dock">
           <div class="toast-slot" data-ui="toast-slot">
             <div class="toast hidden" data-ref="toast"></div>
           </div>
+        </div>
+        <footer class="dock" data-ui="dock">
           <div class="modebar" data-ui="modebar">
             <button type="button" data-mode="look"></button>
             <button type="button" data-mode="edit"></button>
             <button type="button" data-act="rooms" data-ref="rooms-btn"></button>
-            <button type="button" data-act="undo">↩</button>
-            <button type="button" data-act="redo">↪</button>
-            <button type="button" data-act="fit">⤢</button>
+            <button type="button" class="icon-only" data-act="undo">${icon('undo')}</button>
+            <button type="button" class="icon-only" data-act="redo">${icon('redo')}</button>
           </div>
           <div class="tools" data-ref="tools" data-ui="tools"></div>
           <div class="sheet" data-ref="sheet" data-ui="sheet">
@@ -276,6 +277,7 @@ export class App {
     if (t.dataset.close) {
       this.el('[data-ref="menu"]').classList.add('hidden');
       this.el('[data-ref="modal"]').classList.add('hidden');
+      this.el('[data-ref="modal"]').classList.remove('start-modal');
       return;
     }
     switch (t.dataset.act) {
@@ -315,6 +317,7 @@ export class App {
         break;
       case 'angled':
         this.view3d?.setTopView(false);
+        this.setHint('');
         break;
       case 'walk':
         if (this.view3d) {
@@ -410,6 +413,10 @@ export class App {
       case 'lang-en':
         store.setSettings({ lang: 'en' });
         break;
+      case 'theme':
+        store.setSettings({ theme: store.settings.theme === 'dark' ? 'light' : 'dark' });
+        if (!this.el('[data-ref="menu"]').classList.contains('hidden')) this.openMenu();
+        break;
       case 'scale-apply':
         this.applyScale();
         break;
@@ -417,6 +424,7 @@ export class App {
         storageSet(ONBOARD_KEY, '1');
         store.setPlan(emptyPlan('Plan'));
         this.el('[data-ref="modal"]').classList.add('hidden');
+        this.el('[data-ref="modal"]').classList.remove('start-modal');
         this.open_wizard();
         break;
       case 'start-templates':
@@ -427,6 +435,7 @@ export class App {
         storageSet(ONBOARD_KEY, '1');
         store.setPlan(beispielraum());
         this.el('[data-ref="modal"]').classList.add('hidden');
+        this.el('[data-ref="modal"]').classList.remove('start-modal');
         this.afterPlanLoad();
         break;
       default:
@@ -666,11 +675,9 @@ export class App {
     const toolsHidden =
       !tools || tools.style.display === 'none' || app.classList.contains('kb-open');
     const toolsH = toolsHidden ? 0 : tools.offsetHeight;
-    const toastH =
-      (this.root.querySelector('.toast-slot') as HTMLElement | null)?.offsetHeight ?? 0;
     const dock = this.root.querySelector('.dock') as HTMLElement | null;
     const dockPad = dock ? parseFloat(getComputedStyle(dock).paddingBottom) || 0 : 0;
-    const reserved = topH + barH + modeH + toolsH + toastH + dockPad;
+    const reserved = topH + barH + modeH + toolsH + dockPad;
     const minStage = Math.min(
       140,
       Math.max(typing ? 72 : 88, Math.round(h * (h < 420 ? 0.2 : 0.26))),
@@ -682,8 +689,8 @@ export class App {
       const tabs = sheet.querySelector('.sheet-tabs') as HTMLElement | null;
       target = (handle?.offsetHeight ?? 22) + (tabs?.offsetHeight ?? 0);
     } else if (this.sheetState === 'half') {
-      const floor = h < 420 ? 96 : 140;
-      const ratio = h < 420 ? 0.28 : 0.36;
+      const floor = h < 420 ? 96 : 292;
+      const ratio = h < 420 ? 0.28 : 0.38;
       target = Math.min(maxSheet, Math.max(floor, Math.round(h * ratio)));
     } else {
       target = maxSheet;
@@ -814,7 +821,7 @@ export class App {
 
   private newPlan(): void {
     if (!confirm(this.msg('newPlanConfirm'))) return;
-    store.setPlan(emptyPlan('Untitled'), true);
+    store.setPlan(emptyPlan('Plan'), true);
     this.afterPlanLoad();
     store.setTool('rect');
     this.applyMode('edit');
@@ -918,12 +925,10 @@ export class App {
     const el = this.el('[data-ref="toast"]');
     el.textContent = text;
     el.classList.remove('hidden');
-    this.resize();
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => {
       el.classList.add('hidden');
-      this.resize();
-    }, 2800);
+    }, 2400);
   }
 
   private openMenu(): void {
@@ -934,18 +939,19 @@ export class App {
     this.el('[data-ref="menu"]').innerHTML = `
       <div class="menu-card">
         <h2>${t(lang, 'menu')}</h2>
+        <div class="menu-scroll">
         <div class="stack">
-          <button type="button" data-act="new">${t(lang, 'newPlan')}</button>
-          <button type="button" data-act="wizard">${t(lang, 'roomWizard')}</button>
-          <button type="button" data-act="templates">${t(lang, 'templates')}</button>
-          <button type="button" data-act="demo">${t(lang, 'demoRoom')}</button>
-          <button type="button" data-act="projects">${t(lang, 'projects')}</button>
-          <button type="button" data-act="save-project">${t(lang, 'saveProject')}</button>
-          <button type="button" data-act="save">${t(lang, 'save')}</button>
-          <button type="button" data-act="load">${t(lang, 'load')}</button>
-          <button type="button" data-act="png">${t(lang, 'exportPng')}</button>
-          <button type="button" data-act="pdf">${t(lang, 'exportPdf')}</button>
-          <button type="button" data-act="share">${t(lang, 'share')}</button>
+          <button type="button" data-act="new">${icon('plus')}<span>${t(lang, 'newPlan')}</span></button>
+          <button type="button" data-act="wizard">${icon('home')}<span>${t(lang, 'roomWizard')}</span></button>
+          <button type="button" data-act="templates">${icon('spark')}<span>${t(lang, 'templates')}</span></button>
+          <button type="button" data-act="demo">${icon('eye')}<span>${t(lang, 'demoRoom')}</span></button>
+          <button type="button" data-act="projects">${icon('folder')}<span>${t(lang, 'projects')}</span></button>
+          <button type="button" data-act="save-project">${icon('save')}<span>${t(lang, 'saveProject')}</span></button>
+          <button type="button" data-act="save">${icon('save')}<span>${t(lang, 'save')}</span></button>
+          <button type="button" data-act="load">${icon('folder')}<span>${t(lang, 'load')}</span></button>
+          <button type="button" data-act="png">${icon('image')}<span>${t(lang, 'exportPng')}</span></button>
+          <button type="button" data-act="pdf">${icon('image')}<span>${t(lang, 'exportPdf')}</span></button>
+          <button type="button" data-act="share">${icon('share')}<span>${t(lang, 'share')}</span></button>
           ${this.deferredPrompt ? `<button type="button" data-act="install">${t(lang, 'install')}</button>` : ''}
         </div>
         <div class="checks">
@@ -956,8 +962,10 @@ export class App {
         <div class="row" style="display:flex;gap:8px">
           <button type="button" data-act="lang-de" ${lang === 'de' ? 'class="active"' : ''}>Deutsch</button>
           <button type="button" data-act="lang-en" ${lang === 'en' ? 'class="active"' : ''}>English</button>
+          <button type="button" data-act="theme">${icon(store.settings.theme === 'dark' ? 'sun' : 'moon')}<span>${store.settings.theme === 'dark' ? t(lang, 'lightMode') : t(lang, 'darkMode')}</span></button>
         </div>
-        <p><button type="button" class="ghost" data-close="1" style="width:100%;text-align:center;margin-top:12px">${t(lang, 'close')}</button></p>
+        </div>
+        <button type="button" class="ghost menu-close" data-close="1">${t(lang, 'close')}</button>
       </div>`;
   }
 
@@ -972,7 +980,7 @@ export class App {
       <div class="modal-card">
         <h2 style="display:flex;align-items:center;justify-content:space-between;gap:8px">
           ${t(lang, 'helpTitle')}
-          <button type="button" class="icon-btn ghost" data-close="1" title="${t(lang, 'close')}">×</button>
+          <button type="button" class="icon-btn ghost" data-close="1" title="${t(lang, 'close')}">${icon('close')}</button>
         </h2>
         <ul class="help-list">${items}</ul>
       </div>`;
@@ -980,17 +988,34 @@ export class App {
 
   openOnboarding(): void {
     const lang = store.settings.lang;
-    this.el('[data-ref="modal"]').classList.remove('hidden');
-    this.el('[data-ref="modal"]').innerHTML = `
-      <div class="modal-card">
-        <h2>${t(lang, 'onboardingTitle')}</h2>
-        <p>${t(lang, 'onboardingBody')}</p>
-        <div class="stack">
-          <button type="button" data-act="start-empty">${t(lang, 'roomWizard')}</button>
-          <button type="button" data-act="start-templates">${t(lang, 'startTemplates')}</button>
+    const modal = this.el('[data-ref="modal"]');
+    modal.classList.remove('hidden');
+    modal.classList.add('start-modal');
+    modal.innerHTML = `
+      <div class="modal-card start-card">
+        <div class="start-hero">
+          <p class="start-kicker">${t(lang, 'startKicker')}</p>
+          <h2>${t(lang, 'onboardingTitle')}</h2>
+          <p>${t(lang, 'onboardingBody')}</p>
+        </div>
+        <div class="tpl-grid">
+          ${this.template_cards(lang)}
+        </div>
+        <div class="start-actions">
+          <button type="button" class="primary" data-act="start-empty">${icon('home')}<span>${t(lang, 'roomWizard')}</span></button>
           <button type="button" class="ghost" data-act="start-demo">${t(lang, 'startDemo')}</button>
         </div>
       </div>`;
+  }
+
+  private template_cards(lang: typeof store.settings.lang): string {
+    return VORLAGEN.map(
+      (v) => `<button type="button" class="tpl-card" data-tpl="${v.id}">
+        <span class="tpl-preview">${tpl_preview(v.id)}</span>
+        <strong>${t(lang, v.key)}</strong>
+        <small>${t(lang, `${v.key}Hint`)}</small>
+      </button>`,
+    ).join('');
   }
 
   private sync(): void {
@@ -1012,8 +1037,11 @@ export class App {
     this.lastFurnSel = store.selectedFurnitureId;
     this.lastRoomSel = store.selectedRoomId;
     const lang = store.settings.lang;
+    document.documentElement.lang = lang;
+    document.documentElement.dataset.theme = store.settings.theme;
     const key = [
       lang,
+      store.settings.theme,
       store.settings.view,
       store.tool,
       this.mode,
@@ -1068,7 +1096,9 @@ export class App {
   private renderChrome(): void {
     const lang = store.settings.lang;
     document.documentElement.lang = lang;
-    this.el('[data-ref="title"]').textContent = store.plan.name || this.msg('appName');
+    document.documentElement.dataset.theme = store.settings.theme;
+    const plan_name = store.plan.name === 'Untitled' ? this.msg('appName') : store.plan.name;
+    this.el('[data-ref="title"]').textContent = plan_name || this.msg('appName');
     const v2 = this.root.querySelector('[data-view="2d"]') as HTMLButtonElement;
     const v3 = this.root.querySelector('[data-view="3d"]') as HTMLButtonElement;
     v2.textContent = '2D';
@@ -1077,8 +1107,10 @@ export class App {
     v3.title = this.msg('view3d');
     v2.classList.toggle('active', store.settings.view === '2d');
     v3.classList.toggle('active', store.settings.view === '3d');
-    (this.root.querySelector('[data-mode="look"]') as HTMLElement).textContent = this.msg('look');
-    (this.root.querySelector('[data-mode="edit"]') as HTMLElement).textContent = this.msg('edit');
+    (this.root.querySelector('[data-mode="look"]') as HTMLElement).innerHTML =
+      `${icon('eye')}<span>${this.msg('look')}</span>`;
+    (this.root.querySelector('[data-mode="edit"]') as HTMLElement).innerHTML =
+      `${icon('pencil')}<span>${this.msg('edit')}</span>`;
     this.root.querySelector('[data-mode="look"]')?.classList.toggle('active', this.mode === 'look');
     this.root.querySelector('[data-mode="edit"]')?.classList.toggle('active', this.mode === 'edit');
     (this.root.querySelector('[data-act="undo"]') as HTMLButtonElement).disabled =
@@ -1089,7 +1121,7 @@ export class App {
     (this.root.querySelector('[data-act="redo"]') as HTMLElement).title = this.msg('redo');
     const roomsBtn = this.root.querySelector('[data-act="rooms"]') as HTMLElement | null;
     if (roomsBtn) {
-      roomsBtn.textContent = this.msg('rooms');
+      roomsBtn.innerHTML = `${icon('rooms')}<span>${this.msg('rooms')}</span>`;
       roomsBtn.classList.toggle('active', this.mode === 'edit' && this.sheetTab === 'rooms');
     }
     const show3d = this.webgl && store.settings.view === '3d';
@@ -1128,8 +1160,17 @@ export class App {
     v3.title = this.webgl ? this.msg('view3d') : this.msg('webglNotice');
     const tools = this.el('[data-ref="tools"]');
     tools.style.display = this.mode === 'edit' ? 'flex' : 'none';
+    const tool_icon: Record<string, string> = {
+      select: 'select',
+      rect: 'rooms',
+      poly: 'pencil',
+      door: 'door',
+      window: 'window',
+      measure: 'ruler',
+      delete: 'trash',
+    };
     const toolBtn = (id: import('../model/store').Tool, label: string) =>
-      `<button type="button" data-tool="${id}" class="${store.tool === id ? 'active' : ''}">${label}</button>`;
+      `<button type="button" data-tool="${id}" title="${label}" class="${store.tool === id ? 'active' : ''}">${icon(tool_icon[id] ?? 'select')}<span>${label}</span></button>`;
     tools.innerHTML =
       toolBtn('select', this.msg('toolSelect')) +
       toolBtn('rect', this.msg('toolRect')) +
@@ -1184,7 +1225,7 @@ export class App {
     }
     const cats = CATEGORIES.map(
       (c) =>
-        `<button type="button" data-cat="${c}" class="${this.category === c ? 'active' : ''}">${catLabel(lang, c)}</button>`,
+        `<button type="button" data-cat="${c}" class="${this.category === c ? 'active' : ''}">${cat_icon(c)}<span>${catLabel(lang, c)}</span></button>`,
     ).join('');
     const q = this.catalog_query.trim().toLowerCase();
     const pool = q
@@ -1194,16 +1235,20 @@ export class App {
       .map(
         (c) => `
         <button type="button" class="cat-item" data-item="${c.id}">
-          <span class="swatch" style="background:${c.color}"></span>
+          <span class="thumb" style="--swatch:${c.color}">${kind_icon(c.kind)}</span>
           <strong>${itemLabel(lang, c.id)}</strong>
           <small>${c.w}×${c.d}×${c.h} cm</small>
         </button>`,
       )
       .join('');
+    const custom = `<button type="button" class="cat-item" data-act="custom">
+          <span class="thumb" style="--swatch:#d7c4a4">${icon('plus')}</span>
+          <strong>${this.msg('customFurniture')}</strong>
+          <small>${this.msg('width')} × ${this.msg('depth')}</small>
+        </button>`;
     return `<input class="catalog-search" data-ref="catalog-q" value="${escapeAttr(this.catalog_query)}" placeholder="${this.msg('searchCatalog')}" />
       <div class="sheet-cats">${cats}</div>
-      <div class="row" style="margin-bottom:8px"><button type="button" data-act="custom">${this.msg('customFurniture')}</button></div>
-      <div class="catalog-grid">${items}</div>`;
+      ${items || !q ? `<div class="catalog-grid">${q ? '' : custom}${items}</div>` : `<p class="empty">${this.msg('emptyCatalog')}</p>`}`;
   }
 
   private roomsHtml(): string {
@@ -1329,6 +1374,7 @@ export class App {
     store.setPlan(vorlage(id), true);
     store.projectId = create_project(store.plan);
     this.el('[data-ref="modal"]').classList.add('hidden');
+    this.el('[data-ref="modal"]').classList.remove('start-modal');
     this.afterPlanLoad();
     this.applyMode('edit', true);
   }
@@ -1336,14 +1382,13 @@ export class App {
   private open_templates(): void {
     this.el('[data-ref="menu"]').classList.add('hidden');
     const lang = store.settings.lang;
-    const buttons = VORLAGEN.map(
-      (v) => `<button type="button" data-tpl="${v.id}">${t(lang, v.key)}</button>`,
-    ).join('');
-    this.el('[data-ref="modal"]').classList.remove('hidden');
-    this.el('[data-ref="modal"]').innerHTML = `
+    const modal = this.el('[data-ref="modal"]');
+    modal.classList.remove('hidden');
+    modal.classList.remove('start-modal');
+    modal.innerHTML = `
       <div class="modal-card">
         <h2>${t(lang, 'templates')}</h2>
-        <div class="stack">${buttons}</div>
+        <div class="tpl-grid">${this.template_cards(lang)}</div>
         <p><button type="button" class="ghost" data-close="1" style="width:100%;text-align:center;margin-top:12px">${t(lang, 'close')}</button></p>
       </div>`;
   }
@@ -1405,6 +1450,7 @@ export class App {
     store.setPlan(plan, true);
     store.projectId = create_project(plan);
     this.el('[data-ref="modal"]').classList.add('hidden');
+    this.el('[data-ref="modal"]').classList.remove('start-modal');
     this.afterPlanLoad();
     this.applyMode('edit', true);
     this.sheetTab = 'furniture';

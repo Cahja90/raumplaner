@@ -28,6 +28,7 @@ Open-source **2D / 3D room planner** for the web. You can design rooms to your o
 
 ![2D plan, desktop](docs/screenshots/desktop-2d.png)
 ![3D view, desktop](docs/screenshots/desktop-3d.png)
+![Start screen on a phone](docs/screenshots/mobile-start.png)
 ![2D plan on a phone](docs/screenshots/mobile-portrait-2d.png)
 ![Edit mode on a phone](docs/screenshots/mobile-portrait-edit.png)
 ![Walkthrough on a phone](docs/screenshots/mobile-portrait-3d.png)

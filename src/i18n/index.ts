@@ -75,9 +75,10 @@ const de = {
   scalePrompt: 'Abstand im Plan. Wie lang ist das in echt (cm)?',
   apply: 'Übernehmen',
   cancel: 'Abbrechen',
-  onboardingTitle: 'Willkommen beim Raumplaner',
+  onboardingTitle: 'Räume planen, so wie du sie brauchst',
   onboardingBody:
-    'Zeichne Räume, setze Türen und Fenster, stelle Möbel auf. Alles läuft im Browser – ohne Konto, auch offline. Die Maße sind frei wählbar. Miss eine Wand und setze den Maßstab, wenn du genau planen willst.',
+    'Wähle eine Vorlage oder gib die Maße selbst ein. Türen, Fenster und Möbel setzt du danach im Plan.',
+  startKicker: 'Raumplaner',
   startEmpty: 'Leer beginnen',
   startDemo: 'Beispielraum ansehen',
   helpTitle: 'So nutzt du den Raumplaner',
@@ -156,6 +157,13 @@ const de = {
   tplOffice: 'Büro',
   tplKids: 'Kinderzimmer',
   tplFlat: 'Wohnung',
+  tplLivingHint: 'Sofa, Tisch und Licht',
+  tplSleepHint: 'Bett und Stauraum',
+  tplKitchenHint: 'Zeile und Sitzplatz',
+  tplBathHint: 'WC, Dusche und Waschbecken',
+  tplOfficeHint: 'Schreibtisch und Regal',
+  tplKidsHint: 'Bett und Spielfläche',
+  tplFlatHint: 'Kleine Wohnung mit Flur',
   roomWizard: 'Raum nach Maß',
   roomWizardHint: 'Maße, Tür, Fenster, Wandfarbe und Boden wählen. Danach Möbel stellen.',
   createRoom: 'Raum erstellen',
@@ -188,6 +196,9 @@ const de = {
   startTemplates: 'Mit einer Vorlage starten',
   toastProject: 'Plan gespeichert.',
   pdfTitle: 'Grundriss',
+  darkMode: 'Dunkel',
+  lightMode: 'Hell',
+  emptyCatalog: 'Kein Möbelstück passt zur Suche.',
 };
 
 const en: Record<keyof typeof de, string> = {
@@ -264,9 +275,10 @@ const en: Record<keyof typeof de, string> = {
   scalePrompt: 'Distance in the plan. What is the real length (cm)?',
   apply: 'Apply',
   cancel: 'Cancel',
-  onboardingTitle: 'Welcome to the room planner',
+  onboardingTitle: 'Plan rooms the way you need them',
   onboardingBody:
-    'Draw rooms, add doors and windows, and place furniture. Everything runs in your browser — no account, and it works offline. Enter your own dimensions, or measure a wall and set the scale for accurate planning.',
+    'Pick a template or enter the measurements yourself. Doors, windows and furniture come next.',
+  startKicker: 'Room planner',
   startEmpty: 'Start empty',
   startDemo: 'Open sample room',
   helpTitle: 'How to use the room planner',
@@ -345,6 +357,13 @@ const en: Record<keyof typeof de, string> = {
   tplOffice: 'Office',
   tplKids: "Children's room",
   tplFlat: 'Apartment',
+  tplLivingHint: 'Sofa, table and light',
+  tplSleepHint: 'Bed and storage',
+  tplKitchenHint: 'Run and seating',
+  tplBathHint: 'WC, shower and basin',
+  tplOfficeHint: 'Desk and shelf',
+  tplKidsHint: 'Bed and play space',
+  tplFlatHint: 'Small flat with hall',
   roomWizard: 'Room to size',
   roomWizardHint: 'Choose size, door, window, wall colour and floor. Then place furniture.',
   createRoom: 'Create room',
@@ -377,6 +396,9 @@ const en: Record<keyof typeof de, string> = {
   startTemplates: 'Start from a template',
   toastProject: 'Plan saved.',
   pdfTitle: 'Floor plan',
+  darkMode: 'Dark',
+  lightMode: 'Light',
+  emptyCatalog: 'No furniture matches this search.',
 };
 
 const dicts: Record<Lang, Record<string, string>> = { de, en };
