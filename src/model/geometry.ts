@@ -62,6 +62,15 @@ export function pointInPolygon(p: Vec2, verts: Vec2[]): boolean {
   return inside;
 }
 
+/** Floor area in square metres. Plan units are centimetres. */
+export function room_area_m2(verts: Vec2[]): number {
+  return Math.abs(polygonArea(verts)) / 10000;
+}
+
+export function plan_area_m2(rooms: { vertices: Vec2[] }[]): number {
+  return rooms.reduce((sum, room) => sum + room_area_m2(room.vertices), 0);
+}
+
 /** Signed area (positive if CCW). */
 export function polygonArea(verts: Vec2[]): number {
   let a = 0;

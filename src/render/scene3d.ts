@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { catalogById } from '../catalog/items';
-import { dist, edgeAt } from '../model/geometry';
+import { dist, edgeAt, pointInPolygon } from '../model/geometry';
+import { floor_preset } from '../model/materials';
 import { store } from '../model/store';
 import type { Furniture, Opening, Plan, Room, Vec2 } from '../model/types';
 import { makeFurnitureMesh } from './furniture3d';
@@ -21,9 +22,15 @@ export class Scene3D {
   private ro: ResizeObserver | null = null;
   ceiling = false;
   topView = true;
+  walk = false;
   mode: 'look' | 'edit' = 'look';
   private drag: { id: string; dx: number; dz: number } | null = null;
   private pointers = 0;
+  private look: { x: number; y: number; yaw: number; pitch: number } | null = null;
+  private yaw = 0;
+  private pitch = 0;
+  walk_forward = 0;
+  walk_strafe = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -36,7 +43,7 @@ export class Scene3D {
       failIfMajorPerformanceCaveat: false,
       preserveDrawingBuffer: true,
     });
-    this.renderer.setClearColor(0x1c1e22, 1);
+    this.renderer.setClearColor(0xe7e1d6, 1);
     this.renderer.shadowMap.enabled = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
@@ -47,7 +54,7 @@ export class Scene3D {
     this.controls.minDistance = 1;
     this.controls.maxDistance = 80;
     this.controls.addEventListener('change', () => this.requestRender());
-    this.scene.background = new THREE.Color(0x1c1e22);
+    this.scene.background = new THREE.Color(0xe7e1d6);
     this.scene.add(this.root);
     this.addLights();
     this.bind();
@@ -65,8 +72,59 @@ export class Scene3D {
   }
 
   setTopView(on: boolean): void {
+    this.walk = false;
     this.topView = on;
+    this.controls.enabled = this.mode === 'look';
     this.frame(on);
+  }
+
+  set_walk(on: boolean): void {
+    this.walk = on;
+    this.controls.enabled = !on && this.mode === 'look';
+    if (!on) {
+      this.frame(this.topView);
+      return;
+    }
+    const room = store.plan.rooms[0];
+    const cx = room ? room.vertices.reduce((s, v) => s + v.x, 0) / room.vertices.length / 100 : 0;
+    const cz = room ? room.vertices.reduce((s, v) => s + v.y, 0) / room.vertices.length / 100 : 0;
+    const eye = new THREE.Vector3(cx - 1.1, 1.55, cz - 0.7);
+    const target = new THREE.Vector3(cx + 0.4, 1.35, cz + 0.3);
+    this.camera.position.copy(eye);
+    const dir = target.clone().sub(eye).normalize();
+    this.yaw = Math.atan2(dir.x, dir.z);
+    this.pitch = Math.asin(Math.max(-0.6, Math.min(0.5, dir.y)));
+    this.controls.target.copy(target);
+    this.apply_walk_look();
+    this.requestRender();
+  }
+
+  private apply_walk_look(): void {
+    const dir = new THREE.Vector3(
+      Math.sin(this.yaw) * Math.cos(this.pitch),
+      Math.sin(this.pitch),
+      Math.cos(this.yaw) * Math.cos(this.pitch),
+    );
+    this.camera.lookAt(this.camera.position.clone().add(dir));
+  }
+
+  step_walk(dt: number): void {
+    if (!this.walk) return;
+    const speed = 1.8 * dt;
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    const nx = this.camera.position.x + (fx * this.walk_forward + fz * this.walk_strafe) * speed;
+    const nz = this.camera.position.z + (fz * this.walk_forward - fx * this.walk_strafe) * speed;
+    const inside = store.plan.rooms.some((r) =>
+      pointInPolygon({ x: nx * 100, y: nz * 100 }, r.vertices),
+    );
+    if (inside || !store.plan.rooms.length) {
+      this.camera.position.x = nx;
+      this.camera.position.z = nz;
+    }
+    this.camera.position.y = 1.6;
+    this.apply_walk_look();
+    this.requestRender();
   }
 
   frame(fromAbove = this.topView): void {
@@ -128,7 +186,7 @@ export class Scene3D {
       store.plan.furniture
         .map((f) => `${f.id}:${f.w}:${f.d}:${f.h}:${f.color}:${f.catalogId}`)
         .join(',') +
-      `#c${this.ceiling ? 1 : 0}`;
+      `#c${this.ceiling ? 1 : 0}#w${this.walk ? 1 : 0}`;
     if (sig !== this.structureSig) {
       this.structureSig = sig;
       this.rebuild();
@@ -149,8 +207,9 @@ export class Scene3D {
     const tick = () => {
       requestAnimationFrame(tick);
       const spinning = this.controls.enabled && this.controls.autoRotate;
-      if (this.controls.enabled) this.controls.update();
-      if (this.dirty || spinning) {
+      if (this.walk) this.step_walk(0.016);
+      else if (this.controls.enabled) this.controls.update();
+      if (this.dirty || spinning || this.walk) {
         this.renderer.render(this.scene, this.camera);
         this.dirty = false;
       }
@@ -221,6 +280,11 @@ export class Scene3D {
 
   private onDown(e: PointerEvent): void {
     this.pointers += 1;
+    if (this.walk) {
+      this.look = { x: e.clientX, y: e.clientY, yaw: this.yaw, pitch: this.pitch };
+      this.controls.enabled = false;
+      return;
+    }
     if (this.mode !== 'edit' || store.tool !== 'select' || this.pointers > 1) {
       this.controls.enabled = this.mode === 'look' || this.pointers > 1;
       return;
@@ -239,6 +303,16 @@ export class Scene3D {
   }
 
   private onMove(e: PointerEvent): void {
+    if (this.walk && this.look) {
+      this.yaw = this.look.yaw - (e.clientX - this.look.x) * 0.005;
+      this.pitch = Math.max(
+        -0.6,
+        Math.min(0.5, this.look.pitch - (e.clientY - this.look.y) * 0.004),
+      );
+      this.apply_walk_look();
+      this.requestRender();
+      return;
+    }
     if (!this.drag) return;
     const gp = this.groundPoint(e);
     if (!gp) return;
@@ -256,6 +330,7 @@ export class Scene3D {
   }
 
   private onUp(_e: PointerEvent): void {
+    this.look = null;
     this.pointers = Math.max(0, this.pointers - 1);
     if (this.drag) {
       store.commit();
@@ -265,7 +340,7 @@ export class Scene3D {
   }
 
   syncControls(): void {
-    this.controls.enabled = this.mode === 'look';
+    this.controls.enabled = !this.walk && this.mode === 'look';
     this.requestRender();
   }
 
@@ -314,9 +389,14 @@ export class Scene3D {
     shape.closePath();
     const geo = new THREE.ShapeGeometry(shape);
     geo.rotateX(-Math.PI / 2);
+    const preset = floor_preset(room.floorMaterial);
     const mesh = new THREE.Mesh(
       geo,
-      new THREE.MeshStandardMaterial({ color: room.floorColor, roughness: 0.85, metalness: 0 }),
+      new THREE.MeshStandardMaterial({
+        color: room.floorColor,
+        roughness: preset.roughness,
+        metalness: 0,
+      }),
     );
     mesh.position.y = 0.002;
     this.root.add(mesh);

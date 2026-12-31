@@ -1,19 +1,38 @@
 import { CATALOG, CATEGORIES, catalogById, type Category } from '../catalog/items';
 import { beispielraum } from '../demo/beispielraum';
+import { raum_nach_mass, vorlage, VORLAGEN, type VorlageId } from '../demo/vorlagen';
+import { canvas_jpeg, jpeg_pdf } from '../export/pdf';
 import { catLabel, itemLabel, t } from '../i18n';
 import {
   clampOpeningsToWalls,
   edgeLength,
   isAxisAlignedRect,
+  plan_area_m2,
   planBounds,
   rectVertices,
+  room_area_m2,
   roomRectSize,
   setEdgeLength,
   setRoomRectSize,
 } from '../model/geometry';
+import { FLOOR_PRESETS, WALL_PRESETS, floor_preset } from '../model/materials';
+import {
+  create_project,
+  delete_project,
+  list_projects,
+  load_project,
+  save_project,
+} from '../model/projects';
 import { planFromJson, planToHash, planToJson } from '../model/serialize';
 import { store, type Tool } from '../model/store';
-import { DEFAULT_HEIGHT, DEFAULT_WALL, emptyPlan, newId, type Furniture } from '../model/types';
+import {
+  DEFAULT_HEIGHT,
+  DEFAULT_WALL,
+  emptyPlan,
+  newId,
+  type FloorMaterial,
+  type Furniture,
+} from '../model/types';
 import { Scene3D } from '../render/scene3d';
 import { isWebGLAvailable } from '../render/webgl';
 import { storageSet } from '../storage';
@@ -29,6 +48,7 @@ export class App {
   private webgl = false;
   private mode: 'look' | 'edit' = 'look';
   private category: Category = 'storage';
+  private catalog_query = '';
   private sheetState: 'collapsed' | 'half' | 'full' = 'half';
   private sheetTab: 'furniture' | 'rooms' = 'furniture';
   private lastFurnSel: string | null = null;
@@ -54,6 +74,9 @@ export class App {
     this.view2d = new View2D(c2);
     this.view2d.onHint = (s) => this.setHint(s);
     this.view2d.onMeasureDone = (cm) => this.onMeasure(cm);
+    this.view2d.onLongPress = () => {
+      if (this.mode === 'look') this.applyMode('edit');
+    };
     this.webgl = false;
     if (isWebGLAvailable()) {
       try {
@@ -114,6 +137,17 @@ export class App {
             <div class="badge" data-ref="badge"></div>
             <div class="collision hidden" data-ref="collision"></div>
           </div>
+          <div class="zoom-stack" data-ui="zoom">
+            <button type="button" data-act="zoom-in" title="">+</button>
+            <button type="button" data-act="zoom-out" title="">−</button>
+            <button type="button" data-act="fit" title="">⤢</button>
+          </div>
+          <div class="walk-pad hidden" data-ref="walkpad" data-ui="walkpad">
+            <button type="button" class="up" data-walk="f">▲</button>
+            <button type="button" class="left" data-walk="l">◀</button>
+            <button type="button" class="down" data-walk="b">▼</button>
+            <button type="button" class="right" data-walk="r">▶</button>
+          </div>
         </div>
         <footer class="dock" data-ui="dock">
           <div class="toast-slot" data-ui="toast-slot">
@@ -142,6 +176,10 @@ export class App {
 
   private bind(): void {
     this.root.addEventListener('click', (e) => this.onClick(e));
+    this.root.addEventListener('pointerdown', (e) => this.on_walk_hold(e, true));
+    this.root.addEventListener('pointerup', (e) => this.on_walk_hold(e, false));
+    this.root.addEventListener('pointercancel', (e) => this.on_walk_hold(e, false));
+    this.root.addEventListener('pointerleave', (e) => this.on_walk_hold(e, false));
     this.root.addEventListener('change', (e) => this.onChange(e));
     this.root.addEventListener('input', (e) => this.onInput(e));
     window.addEventListener('keydown', (e) => this.onKey(e));
@@ -164,7 +202,7 @@ export class App {
 
   private onClick(e: Event): void {
     const t = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-act],[data-view],[data-mode],[data-tool],[data-cat],[data-item],[data-close],[data-sheet],[data-select-room]',
+      '[data-act],[data-view],[data-mode],[data-tool],[data-cat],[data-item],[data-close],[data-sheet],[data-select-room],[data-tpl],[data-project],[data-drop-project],[data-floor],[data-wall]',
     );
     if (!t) return;
     if (t.dataset.view) {
@@ -199,6 +237,27 @@ export class App {
     }
     if (t.dataset.item) {
       this.addFurniture(t.dataset.item);
+      return;
+    }
+    if (t.dataset.tpl) {
+      this.load_template(t.dataset.tpl as VorlageId);
+      return;
+    }
+    if (t.dataset.project) {
+      this.open_saved(t.dataset.project);
+      return;
+    }
+    if (t.dataset.dropProject) {
+      delete_project(t.dataset.dropProject);
+      this.open_projects();
+      return;
+    }
+    if (t.dataset.floor) {
+      this.set_floor(t.dataset.floor as FloorMaterial);
+      return;
+    }
+    if (t.dataset.wall) {
+      this.set_wall(t.dataset.wall);
       return;
     }
     if (t.dataset.sheet) {
@@ -236,6 +295,12 @@ export class App {
         this.view2d.fit();
         this.view3d?.frame();
         break;
+      case 'zoom-in':
+        this.view2d.zoom_by(1.2);
+        break;
+      case 'zoom-out':
+        this.view2d.zoom_by(1 / 1.2);
+        break;
       case 'sheet':
         this.cycleSheet();
         break;
@@ -250,6 +315,15 @@ export class App {
         break;
       case 'angled':
         this.view3d?.setTopView(false);
+        break;
+      case 'walk':
+        if (this.view3d) {
+          this.view3d.set_walk(!this.view3d.walk);
+          if (this.view3d.walk) this.sheetState = 'collapsed';
+          this.setHint(this.view3d.walk ? this.msg('walkHint') : '');
+          this.sync();
+          requestAnimationFrame(() => this.view3d?.resize());
+        }
         break;
       case 'ceiling':
         if (this.view3d) {
@@ -269,6 +343,14 @@ export class App {
         this.withSelected((f) => {
           f.rot = (f.rot + 90) % 360;
         });
+        break;
+      case 'mirror':
+        this.withSelected((f) => {
+          f.rot = (360 - f.rot) % 360;
+        });
+        break;
+      case 'flip-door':
+        this.flip_door();
         break;
       case 'dup':
         this.duplicateSelected();
@@ -292,6 +374,30 @@ export class App {
       case 'png':
         this.exportPng();
         break;
+      case 'pdf':
+        void this.export_pdf();
+        break;
+      case 'templates':
+        this.open_templates();
+        break;
+      case 'wizard':
+        this.open_wizard();
+        break;
+      case 'wizard-apply':
+        this.apply_wizard();
+        break;
+      case 'custom':
+        this.open_custom();
+        break;
+      case 'custom-apply':
+        this.apply_custom();
+        break;
+      case 'projects':
+        this.open_projects();
+        break;
+      case 'save-project':
+        this.keep_project();
+        break;
       case 'share':
         void this.share();
         break;
@@ -309,11 +415,13 @@ export class App {
         break;
       case 'start-empty':
         storageSet(ONBOARD_KEY, '1');
-        store.setPlan(emptyPlan('Untitled'));
+        store.setPlan(emptyPlan('Plan'));
         this.el('[data-ref="modal"]').classList.add('hidden');
-        store.setTool('rect');
-        this.applyMode('edit');
-        this.setHint(this.msg('addRoomHint'));
+        this.open_wizard();
+        break;
+      case 'start-templates':
+        storageSet(ONBOARD_KEY, '1');
+        this.open_templates();
         break;
       case 'start-demo':
         storageSet(ONBOARD_KEY, '1');
@@ -338,6 +446,17 @@ export class App {
 
   private onInput(e: Event): void {
     const input = e.target as HTMLInputElement;
+    if (input.dataset.ref === 'catalog-q') {
+      this.catalog_query = input.value;
+      this.chromeKey = '';
+      this.sync();
+      const again = this.root.querySelector<HTMLInputElement>('[data-ref="catalog-q"]');
+      if (again) {
+        again.focus();
+        again.setSelectionRange(again.value.length, again.value.length);
+      }
+      return;
+    }
     const fkey = input.dataset.f;
     const rkey = input.dataset.r;
     const okey = input.dataset.o;
@@ -507,6 +626,12 @@ export class App {
     this.layoutChrome();
     this.view2d.resize();
     this.view3d?.resize();
+    const stage_h = (this.root.querySelector('.stage') as HTMLElement | null)?.clientHeight ?? 0;
+    const show3d = this.webgl && store.settings.view === '3d';
+    (this.root.querySelector('.zoom-stack') as HTMLElement | null)?.classList.toggle(
+      'hidden',
+      show3d || stage_h < 170,
+    );
   }
 
   private layoutChrome(): void {
@@ -634,6 +759,16 @@ export class App {
         plan.furniture = plan.furniture.filter((x) => x.id !== f.id);
       });
       store.selectFurniture(null);
+      return;
+    }
+    const opening = store.selectedOpening;
+    if (opening && store.selectedRoomId) {
+      const room_id = store.selectedRoomId;
+      store.mutate((plan) => {
+        const room = plan.rooms.find((r) => r.id === room_id);
+        if (room) room.openings = room.openings.filter((o) => o.id !== opening.id);
+      });
+      store.selectRoom(room_id);
       return;
     }
     const room = store.selectedRoom;
@@ -801,10 +936,15 @@ export class App {
         <h2>${t(lang, 'menu')}</h2>
         <div class="stack">
           <button type="button" data-act="new">${t(lang, 'newPlan')}</button>
+          <button type="button" data-act="wizard">${t(lang, 'roomWizard')}</button>
+          <button type="button" data-act="templates">${t(lang, 'templates')}</button>
           <button type="button" data-act="demo">${t(lang, 'demoRoom')}</button>
+          <button type="button" data-act="projects">${t(lang, 'projects')}</button>
+          <button type="button" data-act="save-project">${t(lang, 'saveProject')}</button>
           <button type="button" data-act="save">${t(lang, 'save')}</button>
           <button type="button" data-act="load">${t(lang, 'load')}</button>
           <button type="button" data-act="png">${t(lang, 'exportPng')}</button>
+          <button type="button" data-act="pdf">${t(lang, 'exportPdf')}</button>
           <button type="button" data-act="share">${t(lang, 'share')}</button>
           ${this.deferredPrompt ? `<button type="button" data-act="install">${t(lang, 'install')}</button>` : ''}
         </div>
@@ -846,8 +986,9 @@ export class App {
         <h2>${t(lang, 'onboardingTitle')}</h2>
         <p>${t(lang, 'onboardingBody')}</p>
         <div class="stack">
-          <button type="button" data-act="start-demo">${t(lang, 'startDemo')}</button>
-          <button type="button" class="ghost" data-act="start-empty">${t(lang, 'startEmpty')}</button>
+          <button type="button" data-act="start-empty">${t(lang, 'roomWizard')}</button>
+          <button type="button" data-act="start-templates">${t(lang, 'startTemplates')}</button>
+          <button type="button" class="ghost" data-act="start-demo">${t(lang, 'startDemo')}</button>
         </div>
       </div>`;
   }
@@ -878,7 +1019,10 @@ export class App {
       this.mode,
       store.selectedFurnitureId,
       store.selectedRoomId,
+      store.selectedOpeningId,
       store.selectedEdge?.edge,
+      this.catalog_query,
+      this.view3d?.walk,
       store.history.canUndo,
       store.history.canRedo,
       this.category,
@@ -958,6 +1102,26 @@ export class App {
     t3.querySelector('[data-act="ceiling"]')!.textContent = this.view3d?.ceiling
       ? this.msg('ceilingOff')
       : this.msg('ceilingOn');
+    const walk_btn = t3.querySelector('[data-act="walk"]');
+    if (!walk_btn) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.act = 'walk';
+      t3.appendChild(b);
+    }
+    const walk_el = t3.querySelector('[data-act="walk"]') as HTMLButtonElement;
+    walk_el.textContent = this.msg('walk');
+    walk_el.classList.toggle('active', !!this.view3d?.walk);
+    this.el('[data-ref="walkpad"]').classList.toggle('hidden', !this.view3d?.walk || !show3d);
+    const zin = this.root.querySelector('[data-act="zoom-in"]') as HTMLElement;
+    const zout = this.root.querySelector('[data-act="zoom-out"]') as HTMLElement;
+    zin.title = this.msg('zoomIn');
+    zout.title = this.msg('zoomOut');
+    const stage_h = (this.root.querySelector('.stage') as HTMLElement | null)?.clientHeight ?? 0;
+    (this.root.querySelector('.zoom-stack') as HTMLElement).classList.toggle(
+      'hidden',
+      show3d || stage_h < 170,
+    );
     v3.disabled = false;
     if (!this.webgl) v3.setAttribute('data-unavailable', '1');
     else v3.removeAttribute('data-unavailable');
@@ -999,6 +1163,7 @@ export class App {
     if (f) {
       return `
         <div class="props">
+          <p class="span2 area-line">${this.msg('furnitureList')}</p>
           <label class="span2">${this.msg('selected')}
             <input data-f="name" value="${escapeAttr(f.name || itemLabel(lang, f.catalogId))}" />
           </label>
@@ -1011,6 +1176,7 @@ export class App {
           <label>${this.msg('color')}<input type="color" data-f="color" value="${toHex(f.color)}" /></label>
           <div class="row">
             <button type="button" data-act="rot90">${this.msg('rotate90')}</button>
+            <button type="button" data-act="mirror">${this.msg('mirror')}</button>
             <button type="button" data-act="dup">${this.msg('duplicate')}</button>
             <button type="button" class="danger" data-act="del">${this.msg('delete')}</button>
           </div>
@@ -1020,16 +1186,24 @@ export class App {
       (c) =>
         `<button type="button" data-cat="${c}" class="${this.category === c ? 'active' : ''}">${catLabel(lang, c)}</button>`,
     ).join('');
-    const items = CATALOG.filter((c) => c.category === this.category)
+    const q = this.catalog_query.trim().toLowerCase();
+    const pool = q
+      ? CATALOG.filter((c) => itemLabel(lang, c.id).toLowerCase().includes(q))
+      : CATALOG.filter((c) => c.category === this.category);
+    const items = pool
       .map(
         (c) => `
         <button type="button" class="cat-item" data-item="${c.id}">
+          <span class="swatch" style="background:${c.color}"></span>
           <strong>${itemLabel(lang, c.id)}</strong>
           <small>${c.w}×${c.d}×${c.h} cm</small>
         </button>`,
       )
       .join('');
-    return `<div class="sheet-cats">${cats}</div><div class="catalog-grid">${items}</div>`;
+    return `<input class="catalog-search" data-ref="catalog-q" value="${escapeAttr(this.catalog_query)}" placeholder="${this.msg('searchCatalog')}" />
+      <div class="sheet-cats">${cats}</div>
+      <div class="row" style="margin-bottom:8px"><button type="button" data-act="custom">${this.msg('customFurniture')}</button></div>
+      <div class="catalog-grid">${items}</div>`;
   }
 
   private roomsHtml(): string {
@@ -1038,9 +1212,10 @@ export class App {
       rooms
         .map((r) => {
           const size = roomRectSize(r.vertices);
+          const area = room_area_m2(r.vertices).toFixed(1);
           const dim = isAxisAlignedRect(r.vertices)
-            ? `${Math.round(size.w)} × ${Math.round(size.d)} × ${Math.round(r.height)} cm`
-            : `${r.vertices.length} ${this.msg('wall')} · ${Math.round(r.height)} cm`;
+            ? `${Math.round(size.w)} × ${Math.round(size.d)} cm · ${area} m²`
+            : `${r.vertices.length} ${this.msg('wall')} · ${area} m²`;
           const active = store.selectedRoomId === r.id ? 'active' : '';
           return `<button type="button" class="room-item ${active}" data-select-room="${r.id}">
             <strong>${escapeAttr(r.name || r.id)}</strong>
@@ -1084,13 +1259,20 @@ export class App {
           <label>${this.msg('height')} (cm)<input type="number" data-r="height" value="${Math.round(room.height)}" /></label>
           <label>${this.msg('wallThickness')} (cm)<input type="number" data-r="wallThickness" value="${Math.round(room.wallThickness)}" /></label>
           ${rect ? `<p class="span2" style="margin:0;color:var(--muted);font-size:12px">${this.msg('dimensions')}: ${Math.round(size.w)} × ${Math.round(size.d)} cm</p>` : `<div class="span2">${walls}</div>`}
-          <label>${this.msg('color')}<input type="color" data-r="color" value="${toHex(room.wallColor)}" /></label>
-          <label>${this.msg('roomSize')}<input type="color" data-r="floor" value="${toHex(room.floorColor)}" /></label>
+          <p class="span2 area-line">${this.msg('area')}: ${room_area_m2(room.vertices).toFixed(2)} m² · ${this.msg('totalArea')}: ${plan_area_m2(store.plan.rooms).toFixed(2)} m²</p>
+          <label>${this.msg('wallColor')}<input type="color" data-r="color" value="${toHex(room.wallColor)}" /></label>
+          <label>${this.msg('floorMaterial')}<input type="color" data-r="floor" value="${toHex(room.floorColor)}" /></label>
+          <div class="span2 chips">${WALL_PRESETS.map((c) => `<button type="button" data-wall="${c}" style="background:${c}" title="${this.msg('wallColor')}"></button>`).join('')}</div>
+          <div class="span2 chips">${FLOOR_PRESETS.map((p) => `<button type="button" data-floor="${p.id}" class="${room.floorMaterial === p.id ? 'active' : ''}">${this.msg('mat_' + p.id)}</button>`).join('')}</div>
           ${openings}
-          <div class="row"><button type="button" class="danger" data-act="del">${this.msg('delete')}</button></div>
+          <div class="row">
+            ${store.selectedOpening?.type === 'door' ? `<button type="button" data-act="flip-door">${this.msg('flipDoor')}</button>` : ''}
+            <button type="button" class="danger" data-act="del">${this.msg('delete')}</button>
+          </div>
         </div>`;
     }
     return `
+      <p class="area-line">${this.msg('totalArea')}: ${plan_area_m2(rooms).toFixed(2)} m²</p>
       <div class="room-list">${list}</div>
       ${details}
       <div class="row room-actions">
@@ -1098,6 +1280,237 @@ export class App {
         <button type="button" data-tool="rect">${this.msg('toolRect')}</button>
         <button type="button" data-tool="poly">${this.msg('toolPoly')}</button>
       </div>`;
+  }
+
+  private on_walk_hold(e: Event, down: boolean): void {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-walk]');
+    if (!btn || !this.view3d) return;
+    const dir = btn.dataset.walk;
+    const v = down ? 1 : 0;
+    if (dir === 'f') this.view3d.walk_forward = v;
+    if (dir === 'b') this.view3d.walk_forward = -v;
+    if (dir === 'l') this.view3d.walk_strafe = -v;
+    if (dir === 'r') this.view3d.walk_strafe = v;
+  }
+
+  private flip_door(): void {
+    const opening = store.selectedOpening;
+    const room_id = store.selectedRoomId;
+    if (!opening || !room_id || opening.type !== 'door') return;
+    store.mutate((plan) => {
+      const o = plan.rooms.find((r) => r.id === room_id)?.openings.find((x) => x.id === opening.id);
+      if (o) o.swing = o.swing === -1 ? 1 : -1;
+    });
+  }
+
+  private set_floor(id: FloorMaterial): void {
+    const room = store.selectedRoom;
+    if (!room) return;
+    const preset = floor_preset(id);
+    store.mutate((plan) => {
+      const r = plan.rooms.find((x) => x.id === room.id);
+      if (!r) return;
+      r.floorMaterial = id;
+      if (id !== 'farbe') r.floorColor = preset.color;
+    });
+  }
+
+  private set_wall(color: string): void {
+    const room = store.selectedRoom;
+    if (!room) return;
+    store.mutate((plan) => {
+      const r = plan.rooms.find((x) => x.id === room.id);
+      if (r) r.wallColor = color;
+    });
+  }
+
+  private load_template(id: VorlageId): void {
+    storageSet(ONBOARD_KEY, '1');
+    store.setPlan(vorlage(id), true);
+    store.projectId = create_project(store.plan);
+    this.el('[data-ref="modal"]').classList.add('hidden');
+    this.afterPlanLoad();
+    this.applyMode('edit', true);
+  }
+
+  private open_templates(): void {
+    this.el('[data-ref="menu"]').classList.add('hidden');
+    const lang = store.settings.lang;
+    const buttons = VORLAGEN.map(
+      (v) => `<button type="button" data-tpl="${v.id}">${t(lang, v.key)}</button>`,
+    ).join('');
+    this.el('[data-ref="modal"]').classList.remove('hidden');
+    this.el('[data-ref="modal"]').innerHTML = `
+      <div class="modal-card">
+        <h2>${t(lang, 'templates')}</h2>
+        <div class="stack">${buttons}</div>
+        <p><button type="button" class="ghost" data-close="1" style="width:100%;text-align:center;margin-top:12px">${t(lang, 'close')}</button></p>
+      </div>`;
+  }
+
+  private open_wizard(): void {
+    this.el('[data-ref="menu"]').classList.add('hidden');
+    const lang = store.settings.lang;
+    this.el('[data-ref="modal"]').classList.remove('hidden');
+    this.el('[data-ref="modal"]').innerHTML = `
+      <div class="modal-card">
+        <h2>${t(lang, 'roomWizard')}</h2>
+        <p>${t(lang, 'roomWizardHint')}</p>
+        <div class="props">
+          <label class="span2">${t(lang, 'name')}<input data-ref="wiz-name" value="${t(lang, 'roomSize')}" /></label>
+          <label>${t(lang, 'width')} (cm)<input type="number" data-ref="wiz-w" value="400" /></label>
+          <label>${t(lang, 'depth')} (cm)<input type="number" data-ref="wiz-d" value="320" /></label>
+          <label>${t(lang, 'height')} (cm)<input type="number" data-ref="wiz-h" value="250" /></label>
+          <label>${t(lang, 'wallColor')}<input type="color" data-ref="wiz-wall" value="#efeae0" /></label>
+          <label class="span2">${t(lang, 'floorMaterial')}
+            <select data-ref="wiz-floor">
+              ${FLOOR_PRESETS.map((p) => `<option value="${p.id}">${t(lang, 'mat_' + p.id)}</option>`).join('')}
+            </select>
+          </label>
+          <label class="span2 checks"><span><input type="checkbox" data-ref="wiz-door" checked /> ${t(lang, 'includeDoor')}</span></label>
+          <label class="span2 checks"><span><input type="checkbox" data-ref="wiz-window" checked /> ${t(lang, 'includeWindow')}</span></label>
+        </div>
+        <div class="row" style="display:flex;gap:8px;margin-top:12px">
+          <button type="button" data-act="wizard-apply">${t(lang, 'createRoom')}</button>
+          <button type="button" class="ghost" data-close="1">${t(lang, 'cancel')}</button>
+        </div>
+      </div>`;
+  }
+
+  private apply_wizard(): void {
+    const name = this.el<HTMLInputElement>('[data-ref="wiz-name"]').value || this.msg('roomSize');
+    const w = Math.max(80, Number(this.el<HTMLInputElement>('[data-ref="wiz-w"]').value) || 400);
+    const d = Math.max(80, Number(this.el<HTMLInputElement>('[data-ref="wiz-d"]').value) || 320);
+    const height = Math.max(
+      200,
+      Number(this.el<HTMLInputElement>('[data-ref="wiz-h"]').value) || 250,
+    );
+    const wall = this.el<HTMLInputElement>('[data-ref="wiz-wall"]').value;
+    const material = this.el<HTMLSelectElement>('[data-ref="wiz-floor"]').value as FloorMaterial;
+    const door = this.el<HTMLInputElement>('[data-ref="wiz-door"]').checked;
+    const window_on = this.el<HTMLInputElement>('[data-ref="wiz-window"]').checked;
+    const preset = floor_preset(material);
+    const plan = raum_nach_mass({
+      name,
+      w,
+      d,
+      height,
+      wall,
+      floor: preset.color,
+      material,
+      door,
+      window: window_on,
+    });
+    storageSet(ONBOARD_KEY, '1');
+    store.setPlan(plan, true);
+    store.projectId = create_project(plan);
+    this.el('[data-ref="modal"]').classList.add('hidden');
+    this.afterPlanLoad();
+    this.applyMode('edit', true);
+    this.sheetTab = 'furniture';
+  }
+
+  private open_custom(): void {
+    const lang = store.settings.lang;
+    this.el('[data-ref="modal"]').classList.remove('hidden');
+    this.el('[data-ref="modal"]').innerHTML = `
+      <div class="modal-card">
+        <h2>${t(lang, 'customFurniture')}</h2>
+        <div class="props">
+          <label class="span2">${t(lang, 'name')}<input data-ref="cus-name" value="${t(lang, 'customFurniture')}" /></label>
+          <label>${t(lang, 'width')} (cm)<input type="number" data-ref="cus-w" value="80" /></label>
+          <label>${t(lang, 'depth')} (cm)<input type="number" data-ref="cus-d" value="40" /></label>
+          <label>${t(lang, 'height')} (cm)<input type="number" data-ref="cus-h" value="75" /></label>
+          <label>${t(lang, 'color')}<input type="color" data-ref="cus-color" value="#c4a574" /></label>
+        </div>
+        <div class="row" style="display:flex;gap:8px;margin-top:12px">
+          <button type="button" data-act="custom-apply">${t(lang, 'apply')}</button>
+          <button type="button" class="ghost" data-close="1">${t(lang, 'cancel')}</button>
+        </div>
+      </div>`;
+  }
+
+  private apply_custom(): void {
+    const name = this.el<HTMLInputElement>('[data-ref="cus-name"]').value;
+    const w = Math.max(10, Number(this.el<HTMLInputElement>('[data-ref="cus-w"]').value) || 80);
+    const d = Math.max(10, Number(this.el<HTMLInputElement>('[data-ref="cus-d"]').value) || 40);
+    const h = Math.max(5, Number(this.el<HTMLInputElement>('[data-ref="cus-h"]').value) || 75);
+    const color = this.el<HTMLInputElement>('[data-ref="cus-color"]').value;
+    const room = store.selectedRoom ?? store.plan.rooms[0];
+    const x = room ? room.vertices.reduce((s, v) => s + v.x, 0) / room.vertices.length : 200;
+    const y = room ? room.vertices.reduce((s, v) => s + v.y, 0) / room.vertices.length : 200;
+    const f: Furniture = {
+      id: newId('f'),
+      catalogId: 'custom',
+      name,
+      x,
+      y,
+      rot: 0,
+      w,
+      d,
+      h,
+      color,
+    };
+    store.mutate((plan) => {
+      plan.furniture.push(f);
+    });
+    store.selectFurniture(f.id);
+    this.el('[data-ref="modal"]').classList.add('hidden');
+    this.applyMode('edit', true);
+  }
+
+  private keep_project(): void {
+    const id = store.projectId ?? create_project(store.plan);
+    store.projectId = id;
+    save_project(id, store.plan);
+    this.toast(this.msg('toastProject'));
+  }
+
+  private open_projects(): void {
+    const lang = store.settings.lang;
+    const rows = list_projects()
+      .map(
+        (p) => `<div class="row" style="display:flex;gap:6px">
+          <button type="button" data-project="${p.id}" style="flex:1">${escapeAttr(p.name)}</button>
+          <button type="button" class="danger" data-drop-project="${p.id}">×</button>
+        </div>`,
+      )
+      .join('');
+    this.el('[data-ref="menu"]').classList.add('hidden');
+    this.el('[data-ref="modal"]').classList.remove('hidden');
+    this.el('[data-ref="modal"]').innerHTML = `
+      <div class="modal-card">
+        <h2>${t(lang, 'projects')}</h2>
+        <div class="stack">${rows || `<p>${t(lang, 'noRooms')}</p>`}</div>
+        <p><button type="button" class="ghost" data-close="1" style="width:100%;text-align:center;margin-top:12px">${t(lang, 'close')}</button></p>
+      </div>`;
+  }
+
+  private open_saved(id: string): void {
+    const plan = load_project(id);
+    if (!plan) return;
+    store.projectId = id;
+    store.setPlan(plan, true);
+    this.el('[data-ref="modal"]').classList.add('hidden');
+    this.afterPlanLoad();
+  }
+
+  private async export_pdf(): Promise<void> {
+    const canvas = this.view2d.exportPngFitted(1600);
+    const jpeg = await canvas_jpeg(canvas);
+    const lines = [
+      `${this.msg('totalArea')}: ${plan_area_m2(store.plan.rooms).toFixed(2)} m2`,
+      ...store.plan.rooms.map((r) => `${r.name}: ${room_area_m2(r.vertices).toFixed(2)} m2`),
+      `${this.msg('furnitureList')}: ${store.plan.furniture.length}`,
+    ];
+    const blob = jpeg_pdf(
+      jpeg,
+      canvas.width,
+      canvas.height,
+      store.plan.name || this.msg('pdfTitle'),
+      lines,
+    );
+    this.download(blob, `${store.plan.name || 'plan'}.pdf`);
   }
 }
 

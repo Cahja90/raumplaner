@@ -8,9 +8,13 @@ import {
   ensureCcw,
   furnitureCollides,
   furnitureCorners,
+  isAxisAlignedRect,
   nearestWall,
   planBounds,
   pointInPolygon,
+  polygonBounds,
+  room_area_m2,
+  setRoomRectSize,
   snapPoint,
 } from '../model/geometry';
 import { store } from '../model/store';
@@ -49,7 +53,13 @@ export class View2D {
     | { kind: 'move'; id: string; dx: number; dy: number }
     | { kind: 'rotate'; id: string; startAng: number; startRot: number }
     | { kind: 'resize'; id: string; corner: number; start: Furniture }
+    | { kind: 'opening'; roomId: string; id: string }
+    | { kind: 'wall'; roomId: string; edge: number; verts: Vec2[]; moved: boolean }
+    | { kind: 'vertex'; roomId: string; index: number }
     | null = null;
+  private press: { x: number; y: number; t: number; moved: boolean } | null = null;
+  private long_timer = 0;
+  onLongPress: (world: Vec2) => void = () => undefined;
   onHint: (text: string) => void = () => undefined;
   onMeasureDone: (cm: number) => void = () => undefined;
 
@@ -81,10 +91,21 @@ export class View2D {
     this.draw();
   }
 
+  zoom_by(factor: number): void {
+    const r = this.canvas.getBoundingClientRect();
+    const mid = { x: r.width / 2, y: r.height / 2 };
+    const w = this.toWorld(mid);
+    this.zoom = Math.min(12, Math.max(0.08, this.zoom * factor));
+    const s2 = this.toScreen(w);
+    this.originX += mid.x - s2.x;
+    this.originY += mid.y - s2.y;
+    this.draw();
+  }
+
   fit(): void {
     const r = this.canvas.getBoundingClientRect();
     const b = planBounds(store.plan.rooms, store.plan.furniture);
-    const pad = 56;
+    const pad = 72;
     const w = Math.max(80, b.max.x - b.min.x);
     const h = Math.max(80, b.max.y - b.min.y);
     this.zoom = Math.max(0.08, Math.min((r.width - pad * 2) / w, (r.height - pad * 2) / h));
@@ -157,12 +178,32 @@ export class View2D {
       return;
     }
     const world = this.toWorld(s);
+    this.press = { x: s.x, y: s.y, t: Date.now(), moved: false };
+    window.clearTimeout(this.long_timer);
+    this.long_timer = window.setTimeout(() => {
+      if (!this.press || this.press.moved) return;
+      this.onLongPress(this.toWorld({ x: this.press.x, y: this.press.y }));
+    }, 480);
     if (this.mode === 'look' || (store.tool === 'select' && e.shiftKey)) {
       this.drag = { kind: 'pan', lx: s.x, ly: s.y };
       return;
     }
     const tool = store.tool;
     if (tool === 'select') {
+      const opening = this.hit_opening(world);
+      if (opening) {
+        store.selectOpening(opening.roomId, opening.id);
+        store.beginChange();
+        this.drag = { kind: 'opening', roomId: opening.roomId, id: opening.id };
+        return;
+      }
+      const vertex = this.hit_vertex(s);
+      if (vertex) {
+        store.selectRoom(vertex.roomId);
+        store.beginChange();
+        this.drag = { kind: 'vertex', roomId: vertex.roomId, index: vertex.index };
+        return;
+      }
       const handle = this.hitHandle(s);
       if (handle) {
         const f = store.plan.furniture.find((x) => x.id === handle.id);
@@ -191,7 +232,18 @@ export class View2D {
       const wall = nearestWall(world, store.plan.rooms, 18);
       if (wall) {
         store.selectRoom(wall.roomId, wall.edge);
-        this.drag = { kind: 'pan', lx: s.x, ly: s.y };
+        const room = store.plan.rooms.find((r) => r.id === wall.roomId);
+        if (room && isAxisAlignedRect(room.vertices)) {
+          this.drag = {
+            kind: 'wall',
+            roomId: room.id,
+            edge: wall.edge,
+            verts: room.vertices.map((v) => ({ ...v })),
+            moved: false,
+          };
+        } else {
+          this.drag = { kind: 'pan', lx: s.x, ly: s.y };
+        }
         return;
       }
       const room = store.plan.rooms.find((r) => pointInPolygon(world, r.vertices));
@@ -253,6 +305,10 @@ export class View2D {
     if (!this.pointers.has(e.pointerId)) return;
     const s = this.cssPoint(e);
     this.pointers.set(e.pointerId, { id: e.pointerId, x: s.x, y: s.y });
+    if (this.press && Math.hypot(s.x - this.press.x, s.y - this.press.y) > 8) {
+      this.press.moved = true;
+      window.clearTimeout(this.long_timer);
+    }
     if (this.pointers.size === 2 && this.pinch) {
       const [a, b] = [...this.pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -311,6 +367,106 @@ export class View2D {
       }, false);
       return;
     }
+    if (this.drag.kind === 'opening') {
+      const drag = this.drag;
+      store.mutate((plan) => {
+        const room = plan.rooms.find((r) => r.id === drag.roomId);
+        const opening = room?.openings.find((o) => o.id === drag.id);
+        if (!room || !opening) return;
+        const wall = nearestWall(world, [room], 80);
+        if (!wall || wall.edge !== opening.edge) return;
+        const L = edgeLength(room.vertices, opening.edge);
+        let offset = wall.offset - opening.width / 2;
+        offset = Math.max(2, Math.min(L - opening.width - 2, offset));
+        if (store.settings.snap) offset = Math.round(offset / 5) * 5;
+        opening.offset = offset;
+      }, false);
+      return;
+    }
+    if (this.drag.kind === 'vertex') {
+      const drag = this.drag;
+      store.mutate((plan) => {
+        const room = plan.rooms.find((r) => r.id === drag.roomId);
+        if (!room) return;
+        const p = store.settings.snap ? snapPoint(world) : world;
+        room.vertices[drag.index] = p;
+      }, false);
+      return;
+    }
+    if (this.drag.kind === 'wall') {
+      const drag = this.drag;
+      if (!drag.moved) {
+        if (
+          Math.hypot(world.x - drag.verts[0].x, world.y - drag.verts[0].y) < 4 &&
+          this.press &&
+          !this.press.moved
+        )
+          return;
+        store.beginChange();
+        drag.moved = true;
+      }
+      store.mutate((plan) => {
+        const room = plan.rooms.find((r) => r.id === drag.roomId);
+        if (!room) return;
+        const b = polygonBounds(drag.verts);
+        const { a, b: end } = edgeAt(drag.verts, drag.edge);
+        const horiz = Math.abs(a.y - end.y) < 0.5;
+        let w = b.max.x - b.min.x;
+        let d = b.max.y - b.min.y;
+        const min_x = b.min.x;
+        const min_y = b.min.y;
+        if (horiz) {
+          const top = Math.abs(a.y - b.max.y) < 1;
+          if (top) d = Math.max(30, world.y - min_y);
+          else {
+            const next_d = Math.max(30, b.max.y - world.y);
+            room.vertices = setRoomRectSize(
+              [
+                { x: min_x, y: b.max.y - next_d },
+                { x: min_x + w, y: b.max.y - next_d },
+                { x: min_x + w, y: b.max.y },
+                { x: min_x, y: b.max.y },
+              ],
+              w,
+              next_d,
+            );
+            return;
+          }
+        } else {
+          const right = Math.abs(a.x - b.max.x) < 1;
+          if (right) w = Math.max(30, world.x - min_x);
+          else {
+            const next_w = Math.max(30, b.max.x - world.x);
+            room.vertices = setRoomRectSize(
+              [
+                { x: b.max.x - next_w, y: min_y },
+                { x: b.max.x, y: min_y },
+                { x: b.max.x, y: min_y + d },
+                { x: b.max.x - next_w, y: min_y + d },
+              ],
+              next_w,
+              d,
+            );
+            return;
+          }
+        }
+        if (store.settings.snap) {
+          w = Math.round(w / 5) * 5;
+          d = Math.round(d / 5) * 5;
+        }
+        room.vertices = setRoomRectSize(
+          [
+            { x: min_x, y: min_y },
+            { x: min_x + w, y: min_y },
+            { x: min_x + w, y: min_y + d },
+            { x: min_x, y: min_y + d },
+          ],
+          w,
+          d,
+        );
+      }, false);
+      return;
+    }
     if (this.drag.kind === 'resize') {
       const start = this.drag.start;
       const local = this.worldToLocal(world, start);
@@ -329,13 +485,18 @@ export class View2D {
   }
 
   private onUp(e: PointerEvent): void {
+    window.clearTimeout(this.long_timer);
+    this.press = null;
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinch = null;
     if (this.pointers.size === 0) {
       if (
         this.drag?.kind === 'move' ||
         this.drag?.kind === 'rotate' ||
-        this.drag?.kind === 'resize'
+        this.drag?.kind === 'resize' ||
+        this.drag?.kind === 'opening' ||
+        this.drag?.kind === 'vertex' ||
+        (this.drag?.kind === 'wall' && this.drag.moved)
       ) {
         store.commit();
       }
@@ -471,11 +632,33 @@ export class View2D {
     if (!f || this.mode !== 'edit') return null;
     const corners = furnitureCorners(f);
     const rot = this.rotateHandlePos(f, corners);
-    if (dist(s, this.toScreen(rot)) <= 16) return { id: f.id, kind: 'rotate', corner: -1 };
+    if (dist(s, this.toScreen(rot)) <= 22) return { id: f.id, kind: 'rotate', corner: -1 };
     for (let i = 0; i < corners.length; i++) {
-      if (dist(s, this.toScreen(corners[i])) <= 14) return { id: f.id, kind: 'resize', corner: i };
+      if (dist(s, this.toScreen(corners[i])) <= 20) return { id: f.id, kind: 'resize', corner: i };
     }
     return null;
+  }
+
+  private hit_vertex(s: Vec2): { roomId: string; index: number } | null {
+    const room = store.selectedRoom;
+    if (!room || this.mode !== 'edit') return null;
+    for (let i = 0; i < room.vertices.length; i++) {
+      if (dist(s, this.toScreen(room.vertices[i])) <= 18) return { roomId: room.id, index: i };
+    }
+    return null;
+  }
+
+  private hit_opening(world: Vec2): { roomId: string; id: string } | null {
+    const wall = nearestWall(world, store.plan.rooms, 16);
+    if (!wall) return null;
+    const room = store.plan.rooms.find((r) => r.id === wall.roomId);
+    const opening = room?.openings.find(
+      (o) =>
+        o.edge === wall.edge &&
+        wall.offset >= o.offset - 4 &&
+        wall.offset <= o.offset + o.width + 4,
+    );
+    return opening && room ? { roomId: room.id, id: opening.id } : null;
   }
 
   private rotateHandlePos(f: Furniture, corners: Vec2[]): Vec2 {
@@ -490,7 +673,7 @@ export class View2D {
     const ctx = this.ctx;
     const r = this.canvas.getBoundingClientRect();
     ctx.clearRect(0, 0, r.width, r.height);
-    ctx.fillStyle = '#1c1e22';
+    ctx.fillStyle = '#efeae2';
     ctx.fillRect(0, 0, r.width, r.height);
     if (store.settings.showGrid) this.drawGrid(r.width, r.height);
     const drawnWalls = new Set<string>();
@@ -537,7 +720,7 @@ export class View2D {
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     const fake = { width, height } as DOMRect;
     void fake;
-    ctx.fillStyle = '#1c1e22';
+    ctx.fillStyle = '#f7f4ee';
     ctx.fillRect(0, 0, width, height);
     if (store.settings.showGrid) this.drawGrid(width, height);
     const drawnWalls = new Set<string>();
@@ -563,7 +746,7 @@ export class View2D {
     ctx.lineWidth = 1;
     for (let x = Math.floor(minX / step) * step; x <= maxX; x += step) {
       const s = this.toScreen({ x, y: 0 });
-      ctx.strokeStyle = x % 100 === 0 ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.04)';
+      ctx.strokeStyle = x % 100 === 0 ? 'rgba(60,50,40,0.12)' : 'rgba(60,50,40,0.05)';
       ctx.beginPath();
       ctx.moveTo(s.x, 0);
       ctx.lineTo(s.x, h);
@@ -571,7 +754,7 @@ export class View2D {
     }
     for (let y = Math.floor(minY / step) * step; y <= maxY; y += step) {
       const s = this.toScreen({ x: 0, y });
-      ctx.strokeStyle = y % 100 === 0 ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.04)';
+      ctx.strokeStyle = y % 100 === 0 ? 'rgba(60,50,40,0.12)' : 'rgba(60,50,40,0.05)';
       ctx.beginPath();
       ctx.moveTo(0, s.y);
       ctx.lineTo(w, s.y);
@@ -587,8 +770,9 @@ export class View2D {
     ctx.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
     ctx.closePath();
-    ctx.fillStyle = room.floorColor + (room.floorColor.length === 7 ? 'cc' : '');
+    ctx.fillStyle = room.floorColor;
     ctx.fill();
+    this.draw_floor_pattern(room, pts);
     const selected = store.selectedRoomId === room.id;
     for (let i = 0; i < room.vertices.length; i++) {
       const { a, b } = edgeAt(room.vertices, i);
@@ -610,13 +794,13 @@ export class View2D {
         const s = Math.max(0, Math.min(L, o.offset));
         const e = Math.max(0, Math.min(L, o.offset + o.width));
         if (s > cursor + 0.5) segs.push({ a: along(cursor), b: along(s) });
-        this.drawOpening(o, along(s), along(e));
+        this.drawOpening(o, along(s), along(e), room.vertices);
         cursor = e;
       }
       if (cursor < L - 0.5) segs.push({ a: along(cursor), b: along(L) });
       ctx.lineCap = 'butt';
       ctx.lineJoin = 'miter';
-      ctx.strokeStyle = selected && store.selectedEdge?.edge === i ? '#7cbcff' : '#2a2c30';
+      ctx.strokeStyle = selected && store.selectedEdge?.edge === i ? '#0f6e6b' : '#2c2a26';
       ctx.lineWidth = Math.max(4, (room.wallThickness * this.zoom) / 4);
       for (const seg of segs) {
         const sa = this.toScreen(seg.a);
@@ -630,15 +814,84 @@ export class View2D {
         const mid = along(L / 2);
         const n = { x: -dir.y, y: dir.x };
         const label = this.toScreen({ x: mid.x + n.x * 16, y: mid.y + n.y * 16 });
+        const view = this.canvas.getBoundingClientRect();
+        label.x = Math.min(view.width - 28, Math.max(28, label.x));
+        label.y = Math.min(view.height - 12, Math.max(12, label.y));
         this.label(label, `${Math.round(L)} cm`, 11);
       }
     }
     const c = room.vertices.reduce((s, v) => ({ x: s.x + v.x, y: s.y + v.y }), { x: 0, y: 0 });
     const n = room.vertices.length;
-    this.label(this.toScreen({ x: c.x / n, y: c.y / n }), room.name, 13, 'rgba(0,0,0,0.55)');
+    const area = room_area_m2(room.vertices);
+    const center = this.toScreen({ x: c.x / n, y: c.y / n });
+    this.label(center, room.name, 12, 'rgba(255,255,255,0.94)', '#1c1915');
+    this.label(
+      { x: center.x, y: center.y + 16 },
+      `${area.toFixed(1)} m²`,
+      11,
+      'rgba(255,255,255,0.86)',
+      '#1c1915',
+    );
+    if (selected && this.mode === 'edit') {
+      for (const v of room.vertices) {
+        const p = this.toScreen(v);
+        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = '#0f6e6b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
   }
 
-  private drawOpening(o: Opening, a: Vec2, b: Vec2): void {
+  private draw_floor_pattern(room: (typeof store.plan.rooms)[number], pts: Vec2[]): void {
+    const mat = room.floorMaterial;
+    if (!mat || mat === 'farbe' || mat === 'teppich' || mat === 'beton') return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.closePath();
+    ctx.clip();
+    const b = polygonBounds(room.vertices);
+    ctx.strokeStyle = mat === 'fliesen' ? 'rgba(80,90,100,0.28)' : 'rgba(90,60,30,0.18)';
+    ctx.lineWidth = 1;
+    const step = mat === 'fliesen' ? 40 : 18;
+    if (mat === 'fliesen') {
+      for (let x = Math.floor(b.min.x / step) * step; x <= b.max.x; x += step) {
+        const a = this.toScreen({ x, y: b.min.y });
+        const c = this.toScreen({ x, y: b.max.y });
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(c.x, c.y);
+        ctx.stroke();
+      }
+    }
+    for (let y = Math.floor(b.min.y / step) * step; y <= b.max.y; y += step) {
+      const a = this.toScreen({ x: b.min.x, y });
+      const c = this.toScreen({ x: b.max.x, y });
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(c.x, c.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private door_swing(o: Opening, a: Vec2, b: Vec2, verts: Vec2[]): 1 | -1 {
+    if (o.swing === 1 || o.swing === -1) return o.swing;
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const left = { x: mid.x - (dy / len) * 24, y: mid.y + (dx / len) * 24 };
+    return pointInPolygon(left, verts) ? 1 : -1;
+  }
+
+  private drawOpening(o: Opening, a: Vec2, b: Vec2, verts: Vec2[]): void {
     const ctx = this.ctx;
     const sa = this.toScreen(a);
     const sb = this.toScreen(b);
@@ -647,16 +900,23 @@ export class View2D {
     const L = Math.hypot(dx, dy) || 1;
     const nx = -dy / L;
     const ny = dx / L;
+    const selected = store.selectedOpeningId === o.id;
     if (o.type === 'door') {
-      ctx.strokeStyle = '#8ad0a8';
-      ctx.lineWidth = 2;
+      const swing = this.door_swing(o, a, b, verts);
+      const hinge = swing === 1 ? sa : sb;
+      const leaf = swing === 1 ? sb : sa;
+      ctx.strokeStyle = selected ? '#0f6e6b' : '#2f7d57';
+      ctx.lineWidth = selected ? 3 : 2;
       ctx.beginPath();
       ctx.moveTo(sa.x, sa.y);
       ctx.lineTo(sb.x, sb.y);
       ctx.stroke();
+      const ang = Math.atan2(leaf.y - hinge.y, leaf.x - hinge.x);
+      const start = swing === 1 ? ang - Math.PI / 2 : ang;
+      const end = swing === 1 ? ang : ang + Math.PI / 2;
       ctx.beginPath();
-      ctx.moveTo(sa.x, sa.y);
-      ctx.arc(sa.x, sa.y, L, Math.atan2(dy, dx) - Math.PI / 2, Math.atan2(dy, dx), false);
+      ctx.moveTo(hinge.x, hinge.y);
+      ctx.arc(hinge.x, hinge.y, L, start, end, false);
       ctx.stroke();
     } else {
       ctx.strokeStyle = '#7eb6e8';
@@ -685,12 +945,13 @@ export class View2D {
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.lineWidth = sel ? 2.5 : 1;
-    ctx.strokeStyle = collide ? '#e24a4a' : sel ? '#7cbcff' : 'rgba(0,0,0,0.45)';
+    ctx.strokeStyle = collide ? '#e24a4a' : sel ? '#0f6e6b' : 'rgba(40,32,24,0.55)';
     ctx.stroke();
+    this.draw_glyph(f, pts);
     const lang = store.settings.lang;
     const name = f.name || itemLabel(lang, f.catalogId) || catalogById(f.catalogId)?.id || '';
-    if (this.zoom * Math.min(f.w, f.d) > 28) {
-      this.label(this.toScreen({ x: f.x, y: f.y }), name, 10);
+    if (this.zoom * Math.min(f.w, f.d) > 36) {
+      this.label(this.toScreen({ x: f.x, y: f.y }), name, 10, 'rgba(255,255,255,0.78)', '#1c1915');
     }
     if (sel && this.mode === 'edit') {
       for (const p of pts) {
@@ -698,7 +959,7 @@ export class View2D {
         ctx.strokeStyle = '#2a6fbf';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
@@ -707,14 +968,14 @@ export class View2D {
         x: (corners[0].x + corners[1].x) / 2,
         y: (corners[0].y + corners[1].y) / 2,
       });
-      ctx.strokeStyle = '#7cbcff';
+      ctx.strokeStyle = '#0f6e6b';
       ctx.beginPath();
       ctx.moveTo(mid.x, mid.y);
       ctx.lineTo(rh.x, rh.y);
       ctx.stroke();
-      ctx.fillStyle = '#7cbcff';
+      ctx.fillStyle = '#0f6e6b';
       ctx.beginPath();
-      ctx.arc(rh.x, rh.y, 7, 0, Math.PI * 2);
+      ctx.arc(rh.x, rh.y, 10, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -828,7 +1089,47 @@ export class View2D {
     }
   }
 
-  private label(p: Vec2, text: string, size = 11, bg = 'rgba(0,0,0,0.55)'): void {
+  private draw_glyph(f: Furniture, pts: Vec2[]): void {
+    const kind = catalogById(f.catalogId)?.kind;
+    if (!kind || this.zoom * Math.min(f.w, f.d) < 18) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.closePath();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(30,24,18,0.45)';
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = 1.2;
+    const c = this.toScreen({ x: f.x, y: f.y });
+    const rad = (-f.rot * Math.PI) / 180;
+    ctx.translate(c.x, c.y);
+    ctx.rotate(rad);
+    const w = f.w * this.zoom;
+    const d = f.d * this.zoom;
+    if (kind === 'bed') {
+      ctx.strokeRect(-w * 0.38, -d * 0.42, w * 0.32, d * 0.16);
+      ctx.strokeRect(w * 0.06, -d * 0.42, w * 0.32, d * 0.16);
+    } else if (kind === 'sofa' || kind === 'armchair') {
+      ctx.strokeRect(-w * 0.46, -d * 0.46, w * 0.92, d * 0.22);
+    } else if (kind === 'table' || kind === 'desk') {
+      ctx.strokeRect(-w * 0.42, -d * 0.38, w * 0.84, d * 0.76);
+    } else if (kind === 'toilet') {
+      ctx.beginPath();
+      ctx.ellipse(0, d * 0.08, w * 0.28, d * 0.28, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (kind === 'bathtub' || kind === 'shower' || kind === 'basin' || kind === 'sink') {
+      ctx.strokeRect(-w * 0.36, -d * 0.32, w * 0.72, d * 0.64);
+    } else if (kind === 'plant') {
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.min(w, d) * 0.28, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private label(p: Vec2, text: string, size = 11, bg = 'rgba(28,25,21,0.72)', fg = '#fff'): void {
     const ctx = this.ctx;
     ctx.font = `600 ${size}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
@@ -843,7 +1144,7 @@ export class View2D {
     if (typeof ctx.roundRect === 'function') ctx.roundRect(rx, ry, rw, rh, 4);
     else ctx.rect(rx, ry, rw, rh);
     ctx.fill();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = fg;
     ctx.fillText(text, p.x, p.y);
   }
 }

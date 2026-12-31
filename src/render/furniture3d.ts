@@ -203,6 +203,54 @@ function nightstand(w: number, h: number, d: number, color: number) {
   return dresser(w, h, d, color);
 }
 
+function toilet(w: number, h: number, d: number, color: number) {
+  const g = new THREE.Group();
+  const bowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(w * 0.42, w * 0.32, h * 0.45, 16),
+    mat(color),
+  );
+  bowl.position.set(0, h * 0.28, d * 0.08);
+  const tank = box(w * 0.7, h * 0.45, d * 0.22, mat(color), h * 0.55);
+  tank.position.z = -d / 2 + d * 0.14;
+  g.add(bowl, tank);
+  return g;
+}
+
+function bathtub(w: number, h: number, d: number, color: number) {
+  const g = new THREE.Group();
+  g.add(box(w, h, d, mat(color, { roughness: 0.35 }), h / 2));
+  const inner = box(w - 0.12, 0.04, d - 0.12, mat(0xd5e4ee, { roughness: 0.2 }), h - 0.02);
+  g.add(inner);
+  return g;
+}
+
+function shower(w: number, h: number, d: number, color: number) {
+  const g = new THREE.Group();
+  g.add(box(w, 0.06, d, mat(0xe8eef2), 0.03));
+  const glass = new THREE.MeshStandardMaterial({
+    color,
+    transparent: true,
+    opacity: 0.28,
+    roughness: 0.1,
+  });
+  const wall_a = box(w, h, 0.02, glass, h / 2);
+  wall_a.position.z = d / 2;
+  const wall_b = box(0.02, h, d, glass, h / 2);
+  wall_b.position.x = w / 2;
+  g.add(wall_a, wall_b);
+  return g;
+}
+
+function basin(w: number, h: number, d: number, color: number) {
+  const g = new THREE.Group();
+  g.add(box(w * 0.18, h * 0.7, d * 0.18, mat(color), h * 0.35));
+  const top = box(w, 0.08, d, mat(color, { roughness: 0.3 }), h * 0.78);
+  g.add(top);
+  const bowl = box(w * 0.55, 0.05, d * 0.45, mat(0xd5e4ee), h * 0.82);
+  g.add(bowl);
+  return g;
+}
+
 const makers: Record<
   CatalogItem['kind'],
   (w: number, h: number, d: number, c: number) => THREE.Group
@@ -225,6 +273,10 @@ const makers: Record<
   crate,
   sink,
   nightstand,
+  toilet,
+  bathtub,
+  shower,
+  basin,
 };
 
 export function makeFurnitureMesh(f: Furniture, kind: CatalogItem['kind']): THREE.Group {

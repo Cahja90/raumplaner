@@ -1,17 +1,17 @@
 :root {
-  color-scheme: dark;
-  --bg: #121417;
-  --panel: #1e2126;
-  --panel-2: #262a31;
-  --line: #343a44;
-  --text: #f3f4f6;
-  --muted: #a8b0bc;
-  --accent: #5aa0ff;
-  --accent-2: #7cbcff;
-  --danger: #e24a4a;
-  --ok: #3dbe7a;
-  --shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-  --radius: 14px;
+  color-scheme: light;
+  --bg: #f3efe7;
+  --panel: #fffdf9;
+  --panel-2: #f4efe6;
+  --line: #e0d8cc;
+  --text: #1c1915;
+  --muted: #6d655c;
+  --accent: #0f6e6b;
+  --accent-2: #14807c;
+  --danger: #b42318;
+  --ok: #1f7a4d;
+  --shadow: 0 10px 28px rgba(48, 36, 22, 0.12);
+  --radius: 16px;
   --bar: 52px;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -63,7 +63,7 @@ button {
   border: 0;
   background: var(--panel-2);
   color: var(--text);
-  border-radius: 10px;
+  border-radius: 12px;
   min-height: 44px;
   padding: 0 12px;
   cursor: pointer;
@@ -74,7 +74,7 @@ button:active {
 button.active,
 button[aria-pressed='true'] {
   background: var(--accent);
-  color: #071018;
+  color: #f7fffe;
   font-weight: 650;
 }
 button.ghost {
@@ -82,8 +82,8 @@ button.ghost {
   border: 1px solid var(--line);
 }
 button.danger {
-  background: #4a1e1e;
-  color: #ffd0d0;
+  background: #f8e4e2;
+  color: #8f1d16;
 }
 button:disabled {
   opacity: 0.45;
@@ -114,7 +114,7 @@ button:disabled {
   display: flex;
   flex-shrink: 0;
   background: var(--bg);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 3px;
 }
 .view-toggle button {
@@ -124,7 +124,7 @@ button:disabled {
 }
 .view-toggle button.active {
   background: var(--accent);
-  color: #071018;
+  color: #f7fffe;
 }
 .view-toggle button[data-unavailable] {
   opacity: 0.55;
@@ -157,11 +157,15 @@ button:disabled {
   background: var(--panel-2);
   border: 1px solid var(--line);
 }
+.stage-bar button.active {
+  background: var(--accent);
+  color: #f7fffe;
+}
 .stage {
   flex: 1 1 auto;
   position: relative;
   min-height: var(--min-stage);
-  background: #1c1e22;
+  background: #efeae2;
 }
 .stage canvas {
   position: absolute;
@@ -189,7 +193,7 @@ button:disabled {
 .hint,
 .badge,
 .collision {
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(28, 25, 21, 0.78);
   color: #fff;
   padding: 6px 10px;
   border-radius: 8px;
@@ -204,10 +208,66 @@ button:disabled {
   display: none;
 }
 .badge {
-  color: #ffd250;
+  color: #ffe08a;
 }
 .collision {
   background: var(--danger);
+}
+.zoom-stack {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 3;
+}
+.zoom-stack.hidden {
+  display: none;
+}
+.zoom-stack button {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  background: rgba(255, 253, 249, 0.94);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  font-size: 20px;
+}
+.walk-pad {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: grid;
+  grid-template-columns: 44px 44px 44px;
+  grid-template-rows: 44px 44px;
+  gap: 4px;
+  z-index: 3;
+}
+.walk-pad.hidden {
+  display: none;
+}
+.walk-pad button {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  background: rgba(255, 253, 249, 0.94);
+  border: 1px solid var(--line);
+}
+.walk-pad .up {
+  grid-column: 2;
+}
+.walk-pad .left {
+  grid-column: 1;
+  grid-row: 2;
+}
+.walk-pad .down {
+  grid-column: 2;
+  grid-row: 2;
+}
+.walk-pad .right {
+  grid-column: 3;
+  grid-row: 2;
 }
 .dock {
   flex: 0 0 auto;
@@ -229,8 +289,9 @@ button:disabled {
 }
 .toast {
   margin: 6px 10px 0;
-  background: #0d0f12;
-  border: 1px solid var(--line);
+  background: #1c1915;
+  color: #fff;
+  border: 1px solid #1c1915;
   padding: 8px 12px;
   border-radius: 12px;
   max-width: 92%;
@@ -286,7 +347,7 @@ button:disabled {
   width: 42px;
   height: 4px;
   border-radius: 4px;
-  background: #4a5160;
+  background: #c9bfb2;
 }
 .sheet-tabs {
   display: flex;
@@ -305,7 +366,7 @@ button:disabled {
 .sheet-tabs button.active,
 .sheet-tabs button[aria-pressed='true'] {
   background: var(--accent);
-  color: #071018;
+  color: #f7fffe;
   font-weight: 650;
 }
 .sheet-body {
@@ -331,8 +392,17 @@ button:disabled {
 }
 .sheet-cats button.active {
   background: var(--accent);
-  color: #071018;
+  color: #f7fffe;
   font-weight: 650;
+}
+.catalog-search {
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  padding: 0 12px;
 }
 .room-actions {
   display: flex;
@@ -358,12 +428,18 @@ button:disabled {
   border-radius: 12px;
   padding: 8px;
   text-align: left;
-  min-height: 64px;
+  min-height: 72px;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
   overflow: hidden;
+}
+.swatch {
+  width: 28px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
 }
 .cat-item strong,
 .room-item strong {
@@ -372,7 +448,7 @@ button:disabled {
   -webkit-box-orient: vertical;
   overflow: hidden;
   word-break: break-word;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   line-height: 1.25;
 }
 .cat-item small,
@@ -392,6 +468,11 @@ button:disabled {
 .room-item.active {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
+  background: #e5f3f2;
+  color: var(--text);
+}
+.room-item.active small {
+  color: #245e5c;
 }
 .props {
   display: grid;
@@ -422,11 +503,20 @@ button:disabled {
   gap: 6px;
   flex-wrap: wrap;
 }
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips button {
+  min-height: 36px;
+  font-size: 12px;
+}
 .menu,
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(28, 25, 21, 0.42);
   z-index: 20;
   display: grid;
   place-items: end center;
@@ -490,6 +580,11 @@ button:disabled {
 .help-list li {
   margin: 0 0 8px;
 }
+.area-line {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
 
 @media (min-width: 900px) {
   .app {
@@ -543,6 +638,12 @@ button:disabled {
   }
   .menu-card {
     border-radius: var(--radius);
+  }
+}
+
+@media (max-width: 430px) {
+  .catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

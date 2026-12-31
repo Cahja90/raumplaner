@@ -1,12 +1,12 @@
 # Comparison with other room planners
 
-Research date: 28 November 2026. Feature claims are from public product pages and documentation and can change with pricing plans.
+Research date: 31 December 2026. Feature claims are from public product pages and documentation and can change with pricing plans.
 
 The core use case for this project is: **plan a room and move furniture on a phone**, Android first, also on a desktop, without creating an account.
 
 | Product | Rooms / walls | Doors / windows | Furniture catalog | 2D / 3D | Snap + dimensions | Undo | Export / share | Multiple rooms | Mobile drawing | AR / scan | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Raumplaner (this project)** | Rectangle + polygon walls, lengths in cm | Place on walls, editable size / sill | ~40 parametric items in 7 categories | Toggle 2D plan and 3D | Grid snap, flush-to-wall, live distances, measure + scale | Undo / redo | JSON, autosave, PNG, URL hash share, PWA offline | Yes, apartment floor plan | Android-first touch, big controls | No | MIT, no account, DE + EN |
+| **Raumplaner (this project)** | Wizard, templates, rectangle + polygon, drag walls, lengths in cm, area in m² | Place on walls, slide, flip swing, editable size / sill | Catalog with search, bath items, custom sizes | 2D plan, 3D and walkthrough | Grid snap, flush-to-wall, live distances, measure + scale | Undo / redo | JSON, local plans, PNG, PDF, URL hash share, PWA offline | Yes, apartment floor plan | Android-first touch, big controls | No | MIT, no account, DE + EN |
 | [Sweet Home 3D](http://www.sweethome3d.com/) | Strong wall / room editor | Yes | Large library, community models | 2D + 3D | Excellent snap and dimensions | Yes | SH3D, SVG, PNG, PDF, OBJ | Yes | Official mobile apps are paid; online version needs an account to save | No official room scan | Best free **desktop** planner (GPL). Web is secondary. |
 | [Planner 5D](https://planner5d.com/) | Yes | Yes | Very large (partly paid) | 2D + 3D | Yes | Yes | Images, 4K / CAD on paid plans, share / collab | Yes | Good iOS / Android apps | iPhone room scan, AI features | Polished, freemium. |
 | [Floorplanner](https://floorplanner.com/) | Yes | Yes | 150k+ items | 2D + 3D | Yes | Yes | Exports often use credits; team features | Yes | Browser first; iPhone LiDAR app | LiDAR (Apple) | Strong in browser, commercial. |
